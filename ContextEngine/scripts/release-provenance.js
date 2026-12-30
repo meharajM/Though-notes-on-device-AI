@@ -18,6 +18,7 @@ const INPUTS = [
 function sourceFingerprint(root) {
   const files = [];
   function collect(relative) {
+    if (relative.split(path.sep).includes('graphify-out') || path.basename(relative) === '.graphify_python') return;
     if (/^(?:\.env(?:\.|$)|.*\.(?:jks|keystore|p12|p8|pem|key)$)/.test(path.basename(relative))) return;
     const absolute = path.join(root, relative);
     if (!fs.existsSync(absolute)) return;

@@ -1880,7 +1880,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - whisper-rn (0.5.5):
+  - whisper-rn (0.7.4):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2223,7 +2223,7 @@ SPEC CHECKSUMS:
   RNAudioPcmStream: 7f54645cfad8a18daebdc45111ebc7be99b4c2a3
   RNFS: 89de7d7f4c0f6bafa05343c578f61118c8282ed8
   RNPermissions: 70e9a3cb30a0d66771849851903506f94fed5b26
-  whisper-rn: a317762a230f4d97d4d8de91a1140dbcfb5c239a
+  whisper-rn: cc7c4fcd81e889cdc09fdc5ff993eb5b230b268f
   Yoga: c0b3f2c7e8d3e327e450223a2414ca3fa296b9a2
 
 PODFILE CHECKSUM: de6c43c458a2931af27f528f0e094e3bf4f28f65

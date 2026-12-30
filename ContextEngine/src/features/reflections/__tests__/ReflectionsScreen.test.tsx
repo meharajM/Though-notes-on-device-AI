@@ -247,7 +247,27 @@ describe('ReflectionsScreen capture guidance', () => {
     });
 
     expect(renderer.root.findByProps({ children: 'Note saved in Inbox' })).toBeTruthy();
-    expect(renderer.root.findByProps({ children: 'AI will sort it when ready.' })).toBeTruthy();
+    const fallbackCopy = renderer.root.findByProps({ children: fallbackStatus });
+    expect(fallbackCopy.props.numberOfLines).toBeUndefined();
+    ReactTestRenderer.act(() => renderer.unmount());
+
+    ReactTestRenderer.act(() => {
+      renderer = ReactTestRenderer.create(
+        <ReflectionsScreen
+          threads={[]}
+          canRecord={true}
+          queueSize={1}
+          isProcessing={true}
+          displayStatus={fallbackStatus}
+          onOpenQueue={() => undefined}
+          onOpenThread={() => undefined}
+        />,
+      );
+    });
+
+    expect(renderer.root.findByProps({ children: '1 note waiting' })).toBeTruthy();
+    expect(renderer.root.findByProps({ children: fallbackStatus })).toBeTruthy();
+    expect(renderer.root.findByProps({ children: 'Open Waiting' })).toBeTruthy();
     ReactTestRenderer.act(() => renderer.unmount());
 
     ReactTestRenderer.act(() => {

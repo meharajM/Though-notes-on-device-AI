@@ -30,13 +30,14 @@ describe('QueueScreen', () => {
 
   it('shows blocked work once in Waiting and exposes edit/remove for the first note', async () => {
     const status = 'Saved in Inbox. It will be sorted when your device is ready.';
+    const blockedReason = 'Waiting for device resources: available memory is low. Your note is saved in Inbox. The app will try again when your device is ready. Opening it can try sooner.';
     const onEditJob = jest.fn();
     const onEndJob = jest.fn();
     await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(<QueueScreen jobs={selectQueueView(jobs, null, false)} displayStatus={status} onEditJob={onEditJob} onEndJob={onEndJob} />);
+      renderer = ReactTestRenderer.create(<QueueScreen jobs={selectQueueView(jobs, null, false)} displayStatus={status} queueBlockedReason={blockedReason} onEditJob={onEditJob} onEndJob={onEndJob} />);
     });
-    expect(renderer.root.findByProps({ testID: 'background_synthesis_status' }).props.children)
-      .toBe('Saved in Inbox. It will be sorted when your device is ready.');
+    expect(renderer.root.findByProps({ testID: 'queue_resource_block_reason' }).props.children)
+      .toBe(blockedReason);
     expect(renderer.root.findAllByType(QueueJobCard).filter(node => node.props.job.id !== 'idle').map(node => node.props.job.id)).toEqual(['note-1', 'note-2']);
     ReactTestRenderer.act(() => renderer.root.findByProps({ accessibilityLabel: 'Open waiting note: Background note' }).props.onPress());
     ReactTestRenderer.act(() => renderer.root.findByProps({ accessibilityLabel: 'Edit note: Background note' }).props.onPress());

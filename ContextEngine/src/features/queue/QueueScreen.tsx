@@ -13,12 +13,14 @@ import { simpleStatus } from '../../shared/utils/simpleStatus';
 export function QueueScreen({
   jobs,
   displayStatus,
+  queueBlockedReason,
   onEndJob,
   onEditJob,
   onResolveClarification,
 }: {
   jobs: QueueJobView[];
   displayStatus: string;
+  queueBlockedReason?: string | null;
   onEndJob?: (jobId: string) => void;
   onEditJob?: (jobId: string) => void;
   onResolveClarification?: (jobId: string, topic: string) => void;
@@ -39,7 +41,11 @@ export function QueueScreen({
           {activeJob.canEnd ? <Button label="Remove from waiting" testID="clarification_remove_button" variant="secondary" onPress={() => onEndJob?.(activeJob.id)} /> : null}
         </View>
       ) : null}
-      {jobs.length > 0 && displayStatus.startsWith('Saved in Inbox.') ? (
+      {jobs.length > 0 && queueBlockedReason?.startsWith('Waiting for device resources') ? (
+        <Text testID="queue_resource_block_reason" style={styles.backgroundStatus}>
+          {queueBlockedReason}
+        </Text>
+      ) : jobs.length > 0 && displayStatus.startsWith('Saved in Inbox.') ? (
         <Text testID="background_synthesis_status" style={styles.backgroundStatus}>
           {simpleStatus(displayStatus)}
         </Text>

@@ -93,7 +93,7 @@ const checkAppleDistributionIdentity = () => {
     'Apple Distribution identity',
     output.includes('Apple Distribution:')
       ? 'an Apple Distribution signing identity is available'
-      : 'no Apple Distribution signing identity is available',
+      : 'no Apple Distribution signing identity is available; an enrolled team with App Store profile access is required',
   );
 };
 
@@ -144,7 +144,7 @@ const checkAndroidApiAndVersion = () => {
   const versionCode = Number(appGradle.match(/versionCode\s+(\d+)/)?.[1]);
   const versionName = appGradle.match(/versionName\s+["']([^"']+)["']/)?.[1];
   const valid = compileSdk >= 36 && targetSdk >= 36 && kotlinVersion === '2.3.0' &&
-    r8Version === '8.13.19' && versionCode === 8 && versionName === '1.0.7';
+    r8Version === '8.13.19' && versionCode === 13 && versionName === '1.0.12';
 
   add(
     valid ? 'PASS' : 'FAIL',
@@ -181,7 +181,8 @@ const checkAndroidPermissionSurface = () => {
   const sourcePermissionsMatch = activePermissions.length === expectedSourcePermissions.length &&
     expectedSourcePermissions.every(permission => activePermissions.includes(permission));
   const stripsLegacyStorage = ['READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].every(permission =>
-    new RegExp(`android\\.permission\\.${permission}[\\s\\S]*?tools:node=["']remove["']`).test(manifest),
+    permissionElements.some(element => element.includes(`android.permission.${permission}`) &&
+      /tools:node=["']remove["']/.test(element)),
   );
   const mergedReleasePaths = [
     'android/app/build/intermediates/packaged_manifests/release/processReleaseManifestForPackage/AndroidManifest.xml',
@@ -245,13 +246,13 @@ const checkAndroidReleaseArtifacts = () => {
 
   const failures = [];
   const expected = {
-    packageId: 'com.meharaj.contextengine', versionCode: 8, versionName: '1.0.7', minSdk: 24, targetSdk: 36,
+    packageId: 'com.meharaj.contextengine', versionCode: 13, versionName: '1.0.12', minSdk: 24, targetSdk: 36,
   };
   const apkManifest = run(apkanalyzer, ['manifest', 'print', apk]);
   const aabManifest = run('java', ['-jar', bundletool, 'dump', 'manifest', `--bundle=${aab}`, '--module=base']);
   for (const [name, result] of [['APK', apkManifest], ['AAB', aabManifest]]) {
     if (result.status !== 0 || !metadataMatches(parseManifest(result.stdout || ''), expected)) {
-      failures.push(`${name} package/version/API/permission mismatch (expected ${expected.packageId} 1.0.7/8, API 24/36)`);
+      failures.push(`${name} package/version/API/permission mismatch (expected ${expected.packageId} 1.0.12/13, API 24/36)`);
     }
   }
 
@@ -301,34 +302,44 @@ const checkAndroidReleaseArtifacts = () => {
     failures.length ? 'FAIL' : 'PASS',
     'Android release artifacts',
     failures.length ? failures.join('; ') :
-      `APK/AAB package, 1.0.7/8, API, microphone/notification permissions, upload signatures, 16 KB compatibility and current source fingerprint verified (${expectedProvenance.sourceFingerprint})`,
+      `APK/AAB package, 1.0.12/13, API, microphone/notification permissions, upload signatures, 16 KB compatibility and current source fingerprint verified (${expectedProvenance.sourceFingerprint})`,
   );
 };
 
 const checkAndroidVoiceCapabilityScope = () => {
   const capabilities = read('src/core/releaseCapabilities.ts');
   const emitter = read('android/app/src/main/java/com/meharaj/contextengine/EventEmitter.kt');
+  const mainActivity = read('android/app/src/main/java/com/meharaj/contextengine/MainActivity.kt');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
-  const enabledOnlyOnAndroid = [
+  const releaseManifestPaths = [
+    'android/app/build/intermediates/packaged_manifests/release/processReleaseManifestForPackage/AndroidManifest.xml',
+    'android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml',
+    'android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml',
+  ];
+  const releaseManifestPath = releaseManifestPaths.find(exists);
+  const releaseManifest = releaseManifestPath ? read(releaseManifestPath) : '';
+  const androidReleaseScopeValid = [
     /voiceCapture:\s*Platform\.OS\s*===\s*['"]android['"]/.test(capabilities),
     /headsetTrigger:\s*false/.test(capabilities),
     /voiceImport:\s*false/.test(capabilities),
     /assistantCapture:\s*false/.test(capabilities),
     /wakeWord:\s*false/.test(capabilities),
     /VOICE_INTEGRATIONS_RELEASED\s*=\s*true/.test(emitter),
-    /HEADSET_TRIGGER_RELEASED\s*=\s*false/.test(emitter),
-    /LOCK_SCREEN_CAPTURE_RELEASED\s*=\s*false/.test(emitter),
-    /ASSISTANT_CAPTURE_RELEASED\s*=\s*false/.test(emitter),
+    /fun setHeadsetTriggerEnabled[\s\S]{0,220}?if \(!VOICE_INTEGRATIONS_RELEASED \|\| !BuildConfig\.DEBUG\)/.test(emitter),
+    /fun setLockScreenCaptureEnabled[\s\S]{0,240}?if \(!VOICE_INTEGRATIONS_RELEASED \|\| !BuildConfig\.DEBUG/.test(emitter),
+    /internal object AssistantCaptureHandler[\s\S]{0,280}?if \(!BuildConfig\.DEBUG\) return/.test(mainActivity),
+    Boolean(releaseManifestPath) &&
+      !/HeadsetMediaButtonReceiver|LockScreenCaptureService|android\.app\.shortcuts/.test(releaseManifest),
     /FOREGROUND_SERVICE_MICROPHONE/.test(manifest) &&
       hasUserStartedMicrophoneService(manifest) &&
       !/LockScreenCaptureService|HeadsetMediaButtonReceiver/.test(manifest),
   ].every(Boolean);
 
   add(
-    enabledOnlyOnAndroid ? 'PASS' : 'FAIL',
+    androidReleaseScopeValid ? 'PASS' : 'FAIL',
     'Android voice feature scope',
-    enabledOnlyOnAndroid
-      ? 'Android allows user-initiated recording only; headset triggers/background microphone, import, wake word, and assistant capture stay gated'
+    androidReleaseScopeValid
+      ? 'Android supports user-initiated recording; headset/lock-screen triggers, import, wake word, and assistant capture remain gated in production'
       : 'user-started microphone recording must use its foreground service; headset triggers, lock-screen capture, import, wake word, and assistant capture must stay gated',
   );
 };

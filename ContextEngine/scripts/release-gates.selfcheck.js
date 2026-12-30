@@ -13,6 +13,9 @@ try {
   fs.writeFileSync(source, 'export const original = true;\n');
   fs.writeFileSync(path.join(root, '.env.release.local'), 'SECRET=never-embed-this\n');
   const original = sourceFingerprint(root);
+  fs.mkdirSync(path.join(root, 'src', 'graphify-out'));
+  fs.writeFileSync(path.join(root, 'src', 'graphify-out', 'graph.json'), '{"generated":true}\n');
+  assert.deepEqual(sourceFingerprint(root), original, 'generated Graphify output must not affect release provenance');
   fs.utimesSync(source, 1, 1);
   assert.deepEqual(sourceFingerprint(root), original, 'timestamps must not affect provenance');
   fs.writeFileSync(path.join(root, '.env.release.local'), 'SECRET=another-secret\n');

@@ -1,6 +1,6 @@
 # Thought Notes Privacy Policy
 
-Effective date: 2026-11-01
+Effective date: 2026-12-30
 
 Publisher: **UMCreations**
 

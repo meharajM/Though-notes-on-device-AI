@@ -520,7 +520,7 @@ describe('Thought Notes E2E', () => {
   });
 
   const androidOnlyShare = device.getPlatform() === 'android' ? it : it.skip;
-  androidOnlyShare('receives shared text, waits for review, and clears it after saving', async () => {
+  androidOnlyShare('persists shared text to Inbox when the writing helper is disabled', async () => {
     await disableLiteRt();
     const sharedText = `Shared_from_another_app_${Date.now()}`;
     assert.equal(countPersistedEntries(), 0);
@@ -533,27 +533,18 @@ describe('Thought Notes E2E', () => {
     ]);
 
     const textInput = element(by.id('import_text_input'));
-    await waitFor(textInput).toBeVisible().withTimeout(15000);
-    await waitFor(textInput).toHaveText(sharedText).withTimeout(15000);
-    assert.equal(countPersistedEntries(), 0, 'Shared text should remain a draft until the user saves it');
-    await waitFor(element(by.id('import_analyze_button')))
-      .toBeVisible()
-      .whileElement(by.id('context_scroll'))
-      .scroll(180, 'down', 0.5, 0.25);
-    await element(by.id('import_analyze_button')).tap();
-    await waitFor(element(by.id('import_submit_button'))).toExist().withTimeout(30000);
-    await waitFor(element(by.id('import_submit_button')))
-      .toBeVisible()
-      .whileElement(by.id('context_scroll'))
-      .scroll(180, 'down', 0.5, 0.25);
-    await element(by.id('import_submit_button')).tap();
     await waitForPersistedContextEntry(sharedText);
+    assert.equal(countPersistedEntries(), 1, 'The shared note should persist once as a raw Inbox fallback');
+    assert.ok(readPersistedTopicFiles().some(file =>
+      file.fileName.toLowerCase() === 'inbox.md' && file.content.includes(sharedText)),
+    'The share should remain recoverable in Inbox when the writing helper is disabled');
 
     await device.launchApp({ newInstance: true, resetAppState: false });
     await waitFor(element(by.id('app_title'))).toBeVisible().withTimeout(15000);
     await element(by.id('tab_import')).tap();
     await expect(element(by.id('import_use_shared_text_button'))).not.toExist();
-    await expect(element(by.id('import_text_input'))).toHaveText('');
+    await expect(textInput).toHaveText('');
+    assert.equal(countPersistedEntries(), 1, 'Relaunch must not duplicate the saved Inbox fallback');
   });
 
   it('retains a raw Inbox fallback across a process relaunch', async () => {

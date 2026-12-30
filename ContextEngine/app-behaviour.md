@@ -8,7 +8,7 @@ Manual recording starts only after an explicit user action. A wake-word listener
 
 The current gate is E2E coverage of capture, model-backed synthesis, topic persistence, reminders, and platform-specific quick capture, plus durable fallback/relaunch and an Android widget/recording service regression. Unit tests or an Inbox fallback do not prove model synthesis or speech recognition. iOS idle background synthesis and current physical-device QA remain open. Production signing, approved current-brand screenshots, and complete publisher/privacy/store metadata remain separate publication requirements.
 
-The app checks device resources on first launch. Compatible Android devices may automatically download Gemma3-1B-IT when readiness and storage allow; users can continue writing without it. A below-baseline device may still choose to install the model; synthesis is attempted when current resources permit and may be slow, fail, or be stopped by the OS. Every typed note remains durable in Inbox. Temporary memory or thermal pressure holds queued synthesis until readiness recovers. The app rechecks on launch and foreground. Android also asks WorkManager to retry temporary resource blocks while the battery is healthy and storage is not low; the screen can remain on, and Android controls when or whether that work runs. iOS currently recovers through launch and foreground checks. Notes are recovered from Inbox after relaunch on both platforms.
+The app checks device resources on first launch. Compatible Android devices may automatically download Gemma3-1B-IT when readiness and storage allow; users can continue writing without it. A below-baseline device may still choose to install the model; synthesis is attempted when current resources permit and may be slow, fail, or be stopped by the OS. Every typed note remains durable in Inbox. Temporary memory or thermal pressure holds queued synthesis until readiness recovers. The app rechecks on launch and foreground. Android also asks WorkManager to retry temporary resource blocks while the battery is healthy and storage is not low; the screen can remain on, and Android controls when or whether that work runs. Waiting shows the resource block separately from the background-retry status. iOS currently recovers through launch and foreground checks. Notes are recovered from Inbox after relaunch on both platforms.
 
 This scope supersedes older voice-MVP and headset release gates below; historical validation remains historical evidence.
 
@@ -36,10 +36,11 @@ Expected behavior:
 - On synthesis failure, raw note remains in `Inbox` and the UI explains that it was not categorized.
 - Queue returns to idle and reflections refreshes.
 
-### 2) Voice note capture (`Implemented on Android; future on iOS`)
+### 2) Voice note capture (`Implemented on Android and iOS; physical iOS voice QA pending`)
 
 Expected behavior:
 - Recording state transitions: `starting` -> `recording` -> `stopping` -> `transcribing` -> `idle`.
+- On iOS, recording starts from an in-app action, can continue when the app backgrounds, and stops when the user returns. The iOS 17+ Record widget opens the app to begin capture.
 - Non-empty transcript queues as `voice`.
 - Empty transcript does not queue.
 - The WAV stays in app-owned retained storage until its transcript is durably saved to Inbox. If Inbox save fails, preserve the WAV and save a recovery note before reporting the capture as retained.
@@ -205,7 +206,7 @@ Expected behavior:
 
 ## Import and Merge Flows
 
-Android text shared from another app may be organized automatically on-device when the model is ready. If processing cannot finish, the shared text remains recoverable. Manual pasted import retains its review and approval flow.
+Android text shared from another app may be organized automatically on-device when the model is ready. If the writing model is disabled, missing, or cannot finish, the shared text is durably saved to Inbox for later synthesis and the pending share is cleared only after persistence. Manual pasted import retains its review and approval flow.
 
 ### 16) Import pasted text for synthesis (`Implemented`; audio import is `Planned`)
 
@@ -227,6 +228,7 @@ Expected behavior:
 - While Android models prepare, Home shows approximate model size, progress when available, mobile-data disclosure, and reassurance that captures remain saved. The voice and writing models have separate progress states.
 - Dismissing the first-run readiness card returns Home to the top so its capture introduction stays visible after the card is removed.
 - Home status links to Waiting while queue work exists, to Inbox for a saved fallback when Inbox exists, and to the named topic after organization when that topic exists. A missing destination shows no link. The first-run readiness notice replaces the Home download prompt while visible.
+- When capture remains in Inbox after a fallback, Home keeps the specific fallback reason visible even if other queue work is active; preserve the Waiting action for the active queue and allow the full reason to wrap without fixed-line truncation.
 - Settings exports all parsed notes to a versioned plain JSON file chosen through the operating system document picker. The archive preserves ids, timestamps, and source transcript metadata, excludes audio recordings and device-specific file paths, and is limited to 10 MB.
 - Restore validates the complete archive before writing, adds notes without replacing current content, skips notes already present, and does not trigger synthesis. A picker cancellation changes nothing; a storage failure is shown and the same backup can be retried safely.
 - The app does not upload backups. If the user chooses a cloud-backed file location, that file provider handles the selected file under its own terms.

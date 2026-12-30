@@ -95,6 +95,28 @@ describe('useQuickCaptureRequest', () => {
     ReactTestRenderer.act(() => renderer!.unmount());
   });
 
+  it('finalizes recording when the native widget service stops independently', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    const callbacks: Record<string, () => void> = {};
+    const stopCapture = jest.fn(async () => undefined);
+    useAppStore.setState({ recordingState: 'recording', stopCapture });
+    (NativeEventEmitter as unknown as jest.Mock).mockImplementation(() => ({
+      addListener: jest.fn((name: string, callback: () => void) => {
+        callbacks[name] = callback;
+        return { remove: jest.fn() };
+      }),
+    }));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(<CaptureRequestHarness />);
+    });
+    await ReactTestRenderer.act(async () => callbacks.WidgetVoiceCaptureStopped?.());
+
+    expect(stopCapture).toHaveBeenCalledTimes(1);
+    ReactTestRenderer.act(() => renderer!.unmount());
+  });
+
   it('holds a Stop request received during startup until recording is active', async () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     const callbacks: Record<string, () => void> = {};

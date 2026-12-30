@@ -57,6 +57,6 @@ Physical iPhone QA: follow `../skills/real-device-qa/SKILL.md`; evidence belongs
 
 ## Publication
 
-`npm run release:preflight` checks combined store prerequisites; use `npm run release:preflight:android` for the Play-specific gate without iOS signing checks. `npm run ios:release` prepares an archive; `npm run android:release` requires externally supplied Play signing credentials. Keep signing inputs in git-ignored `.env.release.local` / `.release-secrets` as described in `docs/release-credentials.md`.
+`npm run release:preflight` checks combined store prerequisites; use `npm run release:preflight:android` for the Play-specific gate without iOS signing checks. `npm run ios:release` prepares an Apple Distribution-signed archive and fails early when the required identity is absent; `npm run android:release` requires externally supplied Play signing credentials. Keep signing inputs in git-ignored `.env.release.local` / `.release-secrets` as described in `docs/release-credentials.md`.
 
-The Nov 8, 2026 [release tracker](implementation/index.md) records signed Android 1.0.7 (code 8) in Google Play automated pre-review checks. Physical Android voice transcription and the Android 14+ model-download job still need end-to-end verification. See the [store submission package](docs/store-submission-package.md) for publication requirements.
+Google Play production is currently Android 1.0.11 (code 12). The next candidate is 1.0.12 (code 13); see the [release tracker](implementation/index.md) and [store submission package](docs/store-submission-package.md) for current verification and publication status.

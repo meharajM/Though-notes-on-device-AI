@@ -32,7 +32,7 @@ class WidgetVoiceCaptureInstrumentedTest {
         val workManager = WorkManager.getInstance(context)
         val audioDirectory = File(context.filesDir, "retained-audio")
         val existingNames = audioDirectory.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name }
-        val existingWorkIds = workManager.getWorkInfosForUniqueWork(BACKGROUND_SYNTHESIS_WORK_NAME)
+        val existingWorkIds = workManager.getWorkInfosForUniqueWork(CAPTURE_PROCESSING_WORK_NAME)
             .get(15, TimeUnit.SECONDS)
             .mapTo(mutableSetOf()) { it.id }
         var activity: Activity? = null
@@ -105,7 +105,7 @@ class WidgetVoiceCaptureInstrumentedTest {
             val workDeadline = SystemClock.uptimeMillis() + 15_000
             var newWork = emptyList<androidx.work.WorkInfo>()
             while (newWork.isEmpty() && SystemClock.uptimeMillis() < workDeadline) {
-                newWork = workManager.getWorkInfosForUniqueWork(BACKGROUND_SYNTHESIS_WORK_NAME)
+                newWork = workManager.getWorkInfosForUniqueWork(CAPTURE_PROCESSING_WORK_NAME)
                     .get(5, TimeUnit.SECONDS)
                     .filterNot { it.id in existingWorkIds }
                 if (newWork.isEmpty()) SystemClock.sleep(100)

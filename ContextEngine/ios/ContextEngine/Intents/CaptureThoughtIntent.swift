@@ -33,8 +33,8 @@ struct ContextEngineShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: CaptureThoughtIntent(),
             phrases: [
-                "Add \(\.$content) to \(.applicationName)",
-                "Capture \(\.$content) with \(.applicationName)"
+                "Add a thought with \(.applicationName)",
+                "Capture a thought with \(.applicationName)"
             ],
             shortTitle: "Capture Thought",
             systemImageName: "mic.fill"

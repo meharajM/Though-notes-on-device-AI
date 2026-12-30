@@ -1,13 +1,17 @@
-# Graph Report - src  (2026-12-15)
+# Graph Report - src  (2026-12-30)
 
 ## Corpus Check
-- 181 files · ~110,556 words
-- Verdict: corpus is large enough that graph structure adds value.
+- cluster-only mode — file stats not available
 
 ## Summary
 - 902 nodes · 2755 edges · 62 communities (33 shown, 29 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 50 edges (avg confidence: 0.85)
-- Token cost: 23,001 input · 6,014 output
+- Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `5dfd5726`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Synthesis Pipeline
@@ -85,25 +89,25 @@
 10. `ProcessingQueueManager` - 27 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `toggle()` --indirect_call--> `SwitchRow()`  [INFERRED]
-  features/settings/__tests__/AutomaticRemindersSection.test.tsx → shared/components/SwitchRow.tsx
 - `SourceContextReference` --references--> `NoteSourceMetadata`  [EXTRACTED]
   modules/SynthesisEngine/ProcessingQueueManager.ts → shared/notes/noteTypes.ts
-- `useAppBootstrap()` --calls--> `useAppStore`  [EXTRACTED]
-  app/AppBootstrap.ts → core/store.ts
-- `AppShell()` --calls--> `useAppStore`  [EXTRACTED]
-  app/AppShell.tsx → core/store.ts
-- `AppShell()` --calls--> `QueueScreen()`  [EXTRACTED]
-  app/AppShell.tsx → features/queue/QueueScreen.tsx
+- `toggle()` --indirect_call--> `SwitchRow()`  [INFERRED]
+  features/settings/__tests__/AutomaticRemindersSection.test.tsx → shared/components/SwitchRow.tsx
+- `AppState` --references--> `PendingThought`  [EXTRACTED]
+  core/store.ts → modules/SynthesisEngine/ProcessingQueueManager.ts
+- `PendingThought` --references--> `NoteSourceMetadata`  [EXTRACTED]
+  modules/SynthesisEngine/ProcessingQueueManager.ts → shared/notes/noteTypes.ts
+- `QueueJobView` --references--> `SynthesisClarification`  [EXTRACTED]
+  features/queue/queueTypes.ts → modules/SynthesisEngine/runtimes/types.ts
 
 ## Import Cycles
 - 2-file cycle: `modules/SynthesisEngine/SynthesisService.ts -> modules/SynthesisEngine/index.ts -> modules/SynthesisEngine/SynthesisService.ts`
 - 3-file cycle: `modules/SynthesisEngine/SynthesisService.ts -> modules/SynthesisEngine/runtimes/LiteRtSynthesisRuntime.ts -> modules/SynthesisEngine/index.ts -> modules/SynthesisEngine/SynthesisService.ts`
 
 ## Hyperedges (group relationships)
-- **Core Orchestration Flow** — core_store, src_modules_synthesisengine_info, src_modules_audioengine_info, src_modules_contextmanager_info [EXTRACTED 1.00]
-- **App Bootstrap Sequence** — src_app_appbootstrap, src_modules_devicereadiness_info, src_modules_audioengine_info, src_modules_synthesisengine_info [EXTRACTED 0.90]
 - **Background Processing Pattern** — src_modules_backgroundsynthesis_info, src_shared_hooks_info, core_store [EXTRACTED 0.85]
+- **App Bootstrap Sequence** — src_app_appbootstrap, src_modules_devicereadiness_info, src_modules_audioengine_info, src_modules_synthesisengine_info [EXTRACTED 0.90]
+- **Core Orchestration Flow** — core_store, src_modules_synthesisengine_info, src_modules_audioengine_info, src_modules_contextmanager_info [EXTRACTED 1.00]
 
 ## Communities (62 total, 29 thin omitted)
 
@@ -244,7 +248,7 @@ Cohesion: 0.70
 Nodes (3): CaptureRequestHarness(), Harness(), useQuickCaptureRequest()
 
 ## Knowledge Gaps
-- **30 isolated node(s):** `src Architecture`, `src/app Architecture`, `App`, `navigation`, `src/components Architecture` (+25 more)
+- **30 isolated node(s):** `src/features/import Architecture`, `src/features/noteEditor Architecture`, `src/features/queue Architecture`, `src/features/reflections Architecture`, `src/features/settings Architecture` (+25 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 287 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -255,7 +259,7 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `useAppStore` (e.g. with `.deleteRetainedAudioFile()` and `.downloadWhisperModel()`) actually correct?**
   _`useAppStore` has 10 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `src Architecture`, `src/app Architecture`, `App` to the rest of the system?**
+- **What connects `src/features/import Architecture`, `src/features/noteEditor Architecture`, `src/features/queue Architecture` to the rest of the system?**
   _30 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Synthesis Pipeline` be split into smaller, more focused modules?**
   _Cohesion score 0.0526195378631892 - nodes in this community are weakly interconnected._

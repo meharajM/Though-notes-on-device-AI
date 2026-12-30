@@ -277,6 +277,8 @@ describe('AudioEngineImpl.stopRecording', () => {
     });
 
     await engine.startRecording();
+    expect(NativeModules.EventEmitter.startActiveRecordingService).toHaveBeenCalledTimes(1);
+    expect(NativeModules.EventEmitter.startActiveRecordingService).toHaveBeenCalledWith();
     const stopPromise = engine.stopRecording();
     await serviceStopStarted;
 

@@ -289,10 +289,13 @@ class LiteRtModule: NSObject {
           do {
             let conversation = try await self.createSynthesisConversation()
             guard setActiveConversation(conversation) else {
-              try? conversation.cancel()
+              conversation.close()
               throw LiteRtModuleError.timedOut
             }
-            defer { clearActiveConversation(conversation) }
+            defer {
+              clearActiveConversation(conversation)
+              conversation.close()
+            }
 
             self.liteRtState = "synthesizing"
             let response = try await conversation.sendMessage(Message(prompt))

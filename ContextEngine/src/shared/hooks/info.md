@@ -7,7 +7,7 @@ Shared hooks for cross-cutting app behavior.
 - `useAppLifecycleSync.ts`: bridges React Native `AppState` changes into the Zustand store, schedules active Android model downloads when the app backgrounds, and refreshes device resource and Whisper readiness when it returns to the foreground.
 - `useBackgroundSynthesisTask.ts`: receives iOS BGProcessingTask launches and drains the durable synthesis queue through the shared task runner.
 - `useHeadsetTripleTapCapture.ts`: listens for `VoiceCaptureRequested` from either platform, synchronizes the separately saved headset opt-in after preference hydration, ignores late events after opt-out and routes accepted events through the existing recording state machine.
-- `useQuickCaptureRequest.ts`: handles Android widget launch and Stop events plus iOS App Group widget requests. Android Stop waits through the store's `starting` phase and calls `stopCapture()` so WAV finalization and Inbox retention remain in the existing capture flow; iOS Write/Record requests open the app and route to the shared capture UI.
+- `useQuickCaptureRequest.ts`: handles Android widget launch and Stop events plus iOS App Group widget requests. Android Stop waits through the store's `starting` phase and calls `stopCapture()` so WAV finalization and Inbox retention remain in the existing capture flow; native service-stop notifications also enter that same finalizer so notification Stop updates an already-open app. iOS Write/Record requests open the app and route to the shared capture UI.
 
 ## Current Behavior
 

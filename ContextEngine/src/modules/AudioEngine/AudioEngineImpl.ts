@@ -413,7 +413,7 @@ export class AudioEngineImpl implements AudioEngine {
         if (typeof startRecordingService !== 'function') {
           throw new Error('Android recording service is unavailable');
         }
-        await startRecordingService.call(NativeModules.EventEmitter);
+        await startRecordingService();
         this.androidRecordingServiceStarted = true;
 
         try {
@@ -514,7 +514,7 @@ export class AudioEngineImpl implements AudioEngine {
         if (typeof startRecordingService !== 'function') {
           throw new Error('Android recording service is unavailable');
         }
-        await startRecordingService.call(NativeModules.EventEmitter);
+        await startRecordingService();
         this.androidRecordingServiceStarted = true;
 
         try {

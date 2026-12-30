@@ -14,7 +14,7 @@ The reflections feature is the home surface for persisted context sections.
 ## Capture Readiness
 
 - Android and iOS home show recording, stopping/transcribing, queue, ready, error, and microphone-required states for on-demand capture. Android also reports its foreground-service Stop action and background retry state.
-- Home status distinguishes a note organized into a topic from one left in Inbox, and shows the successful destination.
+- Home status distinguishes a note organized into a topic from one left in Inbox, preserves the specific fallback reason, and shows the successful destination.
 - A status action opens Waiting for queued work, the existing Inbox for a saved fallback, or the exact named topic after organization; it is absent when the destination is missing. The first-run readiness notice suppresses the separate download prompt while visible.
 - For Android pending notes, home status says when WorkManager accepted a background retry or when the retry could not be scheduled. It reports no ETA and never labels a merely queued note as processing.
 - When voice capture is disabled, downloading, or needs setup, the status distinguishes those cases and keeps typed capture available. Microphone and setup errors link to Capture Settings.

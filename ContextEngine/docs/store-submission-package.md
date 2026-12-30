@@ -4,7 +4,7 @@ Updated: 2026-10-31. Application ID: `com.meharaj.contextengine`.
 
 ## Play Console snapshot from October 31, 2026
 
-The [release tracker](../implementation/index.md) records the later Android 1.0.7 (code 8) submission for automated pre-review checks on November 8, 2026.
+The current Android release candidate is 1.0.12 (code 13), following the public Play version 1.0.11 (code 12). The [release tracker](../implementation/index.md) records verification and publication status.
 
 - Production version **1.0.4 (version code 5)** is live at 100% rollout in 50/50 countries and regions. The Production track currently reports zero installs.
 - The English (United States) default listing has revised text and four reordered phone screenshots saved as a draft. It is **not submitted for review**.

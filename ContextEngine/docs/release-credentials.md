@@ -18,4 +18,8 @@ Fill the matching values in `/Users/meharaj/context.md/ContextEngine/.env.releas
 
 The four `CONTEXTENGINE_UPLOAD_*` values are required for the signed Play AAB. After adding the Apple P12/profile/password, run `npm run release:import-apple-credentials` once. Then run `npm run release:preflight` to validate what is available.
 
+Long-lived iOS distribution requires an Apple Developer Program team with permission to create App Store profiles and an Apple Distribution identity. A personal free Xcode team can sign only short-lived development builds; those profiles expire after seven days. `npm run ios:release` now refuses to create a development-signed archive.
+
+The app archive contains three signed executables: `com.meharaj.contextengine`, `com.meharaj.contextengine.QuickCaptureWidget`, and `com.meharaj.contextengine.ShareExtension`. Automatic signing creates App Store profiles for all three when the Xcode account has permission; manual signing needs a matching profile for each bundle identifier.
+
 App Store Connect and Play service-account API values are optional until automated console upload is configured. They are distinct from the Apple Distribution certificate and Play upload keystore required to sign binaries.

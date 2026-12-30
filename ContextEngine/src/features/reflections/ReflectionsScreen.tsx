@@ -80,6 +80,8 @@ function getCaptureStatus(
   if (queueSize > 0 || isProcessing) {
     const backgroundRetryStatus =
       displayStatus.startsWith('Saved in Inbox.') && !isProcessing;
+    const inboxFallbackStatus =
+      displayStatus.startsWith('Saved to Inbox:') || displayStatus.startsWith('Saved in Inbox.');
     const synthesisUnavailable = displayStatus.startsWith('Synthesis unavailable on this device');
     const synthesisWaiting = displayStatus.startsWith('Waiting for device resources') || displayStatus.startsWith('Synthesis is waiting');
     if (backgroundRetryStatus) {
@@ -97,7 +99,7 @@ function getCaptureStatus(
         : synthesisWaiting
           ? 'Your note is waiting'
         : `${queueSize || 1} note${queueSize === 1 ? '' : 's'} waiting`,
-      copy: synthesisUnavailable || synthesisWaiting
+      copy: synthesisUnavailable || synthesisWaiting || inboxFallbackStatus
         ? simpleStatus(displayStatus)
         : isProcessing ? 'The writing helper is sorting a note.' : 'Open Waiting to review notes.',
       tone: 'queued' as const,
@@ -108,7 +110,7 @@ function getCaptureStatus(
     return {
       icon: 'queue' as const,
       title: 'Note saved in Inbox',
-      copy: 'AI will sort it when ready.',
+      copy: simpleStatus(displayStatus),
       tone: 'pending' as const,
     };
   }
@@ -423,7 +425,7 @@ export function ReflectionsScreen({
             </View>
             <View style={styles.captureStatusText}>
               <Text style={styles.captureStatusTitle}>{status.title}</Text>
-              <Text style={styles.captureStatusCopy} numberOfLines={status.title === 'Note saved in Inbox' ? 1 : 2}>
+              <Text style={styles.captureStatusCopy}>
                 {status.copy}
               </Text>
             </View>

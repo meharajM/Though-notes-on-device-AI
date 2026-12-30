@@ -324,6 +324,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         private const val QUICK_RECORD_EVENT = "QuickRecordRequested"
         private const val VOICE_CAPTURE_EVENT = "VoiceCaptureRequested"
         private const val ACTIVE_RECORDING_STOP_EVENT = "ActiveRecordingStopRequested"
+        private const val WIDGET_VOICE_CAPTURE_STOPPED_EVENT = "WidgetVoiceCaptureStopped"
         private const val INCOMING_SHARED_CONTENT_EVENT = "IncomingSharedContentAvailable"
         private const val LOCK_SCREEN_CAPTURE_DISABLED_EVENT = "LockScreenCaptureDisabled"
         private var companionEventEmitter: EventEmitter? = null
@@ -346,6 +347,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
                 pendingWidgetVoiceCaptureStops.toList().also { pendingWidgetVoiceCaptureStops.clear() }
             }
             promises.forEach { it.resolve(null) }
+            companionEventEmitter?.sendEvent(WIDGET_VOICE_CAPTURE_STOPPED_EVENT, null)
         }
 
         fun notifyLockScreenCaptureServiceStopped() {

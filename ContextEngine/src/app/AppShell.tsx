@@ -644,6 +644,7 @@ export function AppShell({
       <QueueScreen
         jobs={queueJobsView}
         displayStatus={displayStatus}
+        queueBlockedReason={queueBlockedReason}
         onEndJob={removeQueuedThought}
         onEditJob={handleEditQueuedJob}
         onResolveClarification={resolveQueueClarification}

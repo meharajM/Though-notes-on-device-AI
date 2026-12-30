@@ -34,7 +34,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Thought Notes uses the microphone when you start voice capture or enable foreground wake-word detection. Wake-word audio is processed on this device; a short audio buffer is saved only after the wake word is detected.</string>
+	<string>Thought Notes uses the microphone only after you tap Record to capture a voice note. Voice recordings are transcribed on this device.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -67,10 +67,12 @@ export function useQuickCaptureRequest(): { type: number; record: number } {
       }
     };
     const stopSubscription = emitter.addListener('ActiveRecordingStopRequested', stopRecording);
+    const widgetStopSubscription = emitter.addListener('WidgetVoiceCaptureStopped', stopRecording);
     return () => {
       typeSubscription.remove();
       recordSubscription.remove();
       stopSubscription.remove();
+      widgetStopSubscription.remove();
       unsubscribePendingStop?.();
     };
   }, []);
