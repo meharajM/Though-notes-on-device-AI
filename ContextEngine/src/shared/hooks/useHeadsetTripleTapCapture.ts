@@ -87,20 +87,22 @@ export function useHeadsetTripleTapCapture() {
         await announceGuidance('Recording started');
       }
     });
-    const disarmSubscription = headsetEventEmitter.addListener(LOCK_SCREEN_CAPTURE_DISABLED_EVENT, async () => {
-      const state = useAppStore.getState();
-      if (state.recordingState === 'recording') {
-        await state.stopCapture();
-      }
-      useAppStore.setState({
-        lockScreenHeadsetTriggerEnabled: false,
-        status: 'Lock-screen headset capture disabled',
-      });
-    });
+    const disarmSubscription = Platform.OS === 'android'
+      ? headsetEventEmitter.addListener(LOCK_SCREEN_CAPTURE_DISABLED_EVENT, async () => {
+          const state = useAppStore.getState();
+          if (state.recordingState === 'recording') {
+            await state.stopCapture();
+          }
+          useAppStore.setState({
+            lockScreenHeadsetTriggerEnabled: false,
+            status: 'Lock-screen headset capture disabled',
+          });
+        })
+      : null;
 
     return () => {
       subscription.remove();
-      disarmSubscription.remove();
+      disarmSubscription?.remove();
     };
   }, []);
 }

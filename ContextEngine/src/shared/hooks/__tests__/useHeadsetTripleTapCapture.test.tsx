@@ -352,6 +352,26 @@ describe('useHeadsetTripleTapCapture', () => {
     expect(useAppStore.getState().lockScreenHeadsetTriggerEnabled).toBe(false);
     expect(useAppStore.getState().status).toBe('Lock-screen headset capture disabled');
   });
+
+  it('does not subscribe to the Android-only lock-screen disable event on iOS', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const addListener = jest.fn(() => ({ remove: jest.fn() }));
+    (NativeEventEmitter as unknown as jest.Mock).mockImplementation(() => ({ addListener }));
+
+    const Harness = () => {
+      useHeadsetTripleTapCapture();
+      return null;
+    };
+    let renderer: ReturnType<typeof ReactTestRenderer.create> | undefined;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(<Harness />);
+    });
+
+    expect(addListener).toHaveBeenCalledWith('VoiceCaptureRequested', expect.any(Function));
+    expect(addListener).not.toHaveBeenCalledWith('LockScreenCaptureDisabled', expect.any(Function));
+
+    await ReactTestRenderer.act(async () => renderer?.unmount());
+  });
 });
 
 // Retained future-voice behavior is exercised only with explicit capability opt-in.
