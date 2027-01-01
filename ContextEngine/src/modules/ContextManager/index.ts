@@ -31,7 +31,7 @@ export interface ContextThought {
 
 export interface AppendThoughtOptions {
   noteId?: string;
-  createdAt?: string;
+  createdAt?: string | null;
   updatedAt?: string;
   sourceMetadata?: NoteSourceMetadata;
   sourceKind?: NoteSourceKind;
@@ -139,6 +139,7 @@ export class ContextManager {
           await this.updateThoughtUnlocked(existing.header, options.noteId, {
             text: thought,
             sourceMetadata: options.sourceMetadata,
+            createdAt: options.createdAt,
             updatedAt: options.updatedAt,
           });
         }
@@ -148,7 +149,7 @@ export class ContextManager {
 
     const timestamp = new Date().toISOString();
     const noteId = options.noteId?.trim() || createNoteId();
-    const createdAt = options.createdAt?.trim() || timestamp;
+    const createdAt = options.createdAt === null ? undefined : options.createdAt?.trim() || timestamp;
     const updatedAt = options.updatedAt?.trim() || timestamp;
     const sourceMetadata = this.normalizeSourceMetadata({
       ...options.sourceMetadata,
@@ -214,6 +215,7 @@ export class ContextManager {
                 ...(entry.sourceMetadata.summary ? { summary: entry.sourceMetadata.summary } : {}),
                 ...(entry.sourceMetadata.noteId ? { noteId: entry.sourceMetadata.noteId } : {}),
                 ...(entry.sourceMetadata.sectionHeader ? { sectionHeader: entry.sourceMetadata.sectionHeader } : {}),
+                ...(entry.sourceMetadata.selectedTopic ? { selectedTopic: entry.sourceMetadata.selectedTopic } : {}),
                 ...(entry.sourceMetadata.text ? { text: entry.sourceMetadata.text } : {}),
                 ...(entry.sourceMetadata.transcriptionError ? { transcriptionError: entry.sourceMetadata.transcriptionError } : {}),
               },
@@ -397,6 +399,7 @@ export class ContextManager {
       await this.appendThoughtUnlocked(targetHeader, refinedText, {
         ...options,
         noteId: options.noteId?.trim() || stableSourceId,
+        createdAt: sourceEntries[sourceIndex].createdAt ?? null,
       }, true);
       return this.removeThoughtUnlocked(sourceTopic.header, source.thoughtText, stableSourceId);
     });
@@ -454,6 +457,7 @@ export class ContextManager {
     updates: {
       text?: string;
       sourceMetadata?: NoteSourceMetadata;
+      createdAt?: string | null;
       updatedAt?: string;
     },
   ): Promise<boolean> {
@@ -479,6 +483,7 @@ export class ContextManager {
         ? {
             ...entry,
             text: updates.text?.trim() ? updates.text : entry.text,
+            createdAt: updates.createdAt === null ? undefined : updates.createdAt?.trim() || entry.createdAt,
             updatedAt: updates.updatedAt?.trim() || new Date().toISOString(),
             sourceMetadata: this.normalizeSourceMetadata({
               ...entry.sourceMetadata,
@@ -790,7 +795,8 @@ export class ContextManager {
     return this.normalizeHeader(header)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 120);
   }
 
   private static matchesHeader(a: string, b: string): boolean {
@@ -840,7 +846,7 @@ export class ContextManager {
     };
 
     for (const line of content.split('\n')) {
-      const encodedHeader = line.match(/^- \[([^\]]+)\] <!-- thought-note:v2 (.*) -->$/);
+      const encodedHeader = line.match(/^- \[([^\]]*)\] <!-- thought-note:v2 (.*) -->$/);
       if (encodedHeader) {
         let metadata: unknown;
         try {
@@ -854,7 +860,7 @@ export class ContextManager {
             rawLines: [line],
             noteId: metadata.noteId,
             text: '',
-            createdAt: typeof metadata.createdAt === 'string' ? metadata.createdAt : encodedHeader[1],
+            createdAt: typeof metadata.createdAt === 'string' ? metadata.createdAt : encodedHeader[1] || undefined,
             updatedAt: typeof metadata.updatedAt === 'string' ? metadata.updatedAt : undefined,
             sourceMetadata: isRecord(metadata.sourceMetadata)
               ? this.normalizeSourceMetadata(metadata.sourceMetadata as NoteSourceMetadata)
@@ -977,6 +983,11 @@ export class ContextManager {
       normalized.sectionHeader = sourceMetadata.sectionHeader.trim();
     }
 
+    if (typeof sourceMetadata.selectedTopic === 'string' && sourceMetadata.selectedTopic.trim()) {
+      if (/[\r\n]/.test(sourceMetadata.selectedTopic)) throw new Error('Selected topics must use a single line.');
+      normalized.selectedTopic = sourceMetadata.selectedTopic.trim();
+    }
+
     if (typeof sourceMetadata.text === 'string' && sourceMetadata.text.trim()) {
       normalized.text = sourceMetadata.text;
     }
@@ -1011,11 +1022,11 @@ export class ContextManager {
     }
     const metadata = {
       noteId: entry.noteIdFallback ?? entry.noteId,
-      createdAt: entry.createdAt ?? new Date().toISOString(),
+      ...(entry.createdAt ? { createdAt: entry.createdAt } : {}),
       ...(entry.updatedAt ? { updatedAt: entry.updatedAt } : {}),
       ...(entry.sourceMetadata ? { sourceMetadata: entry.sourceMetadata } : {}),
     };
-    return `- [${metadata.createdAt}] <!-- thought-note:v2 ${JSON.stringify(metadata)} -->\n` +
+    return `- [${entry.createdAt ?? ''}] <!-- thought-note:v2 ${JSON.stringify(metadata)} -->\n` +
       entry.text.split('\n').map(line => `  | ${line}`).join('\n') + '\n  <!-- /thought-note -->\n';
   }
 
@@ -1042,10 +1053,10 @@ export class ContextManager {
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const MAX_BACKUP_TOPICS = 1000;
 const MAX_BACKUP_NOTES = 10000;
-const MAX_BACKUP_NOTE_LENGTH = 100000;
+const MAX_BACKUP_STRING_LENGTH = MAX_BACKUP_BYTES;
 
 function parseLibraryBackup(serializedBackup: string): LibraryBackup {
-  if (serializedBackup.length > MAX_BACKUP_BYTES) {
+  if (utf8ByteLength(serializedBackup) > MAX_BACKUP_BYTES) {
     throw new Error('Backup file is larger than the 10 MB limit.');
   }
 
@@ -1066,7 +1077,7 @@ function parseLibraryBackup(serializedBackup: string): LibraryBackup {
   let noteCount = 0;
   const topics = value.topics.map((topicValue, topicIndex): BackupTopic => {
     if (!isRecord(topicValue)) throw new Error(`Backup topic ${topicIndex + 1} is invalid.`);
-    const header = requireBackupString(topicValue.header, `topic ${topicIndex + 1}`, 120);
+    const header = requireBackupString(topicValue.header, `topic ${topicIndex + 1}`, MAX_BACKUP_STRING_LENGTH);
     if (!header.trim()) throw new Error(`Backup topic ${topicIndex + 1} has no name.`);
     if (!Array.isArray(topicValue.notes)) throw new Error(`Backup topic “${header}” has an invalid note list.`);
 
@@ -1074,12 +1085,12 @@ function parseLibraryBackup(serializedBackup: string): LibraryBackup {
       noteCount += 1;
       if (noteCount > MAX_BACKUP_NOTES) throw new Error('The backup contains too many notes.');
       if (!isRecord(noteValue)) throw new Error(`A note in “${header}” is invalid.`);
-      const noteId = requireBackupString(noteValue.noteId, `note ${noteIndex + 1} id`, 200);
-      const text = requireBackupString(noteValue.text, `note ${noteIndex + 1}`, MAX_BACKUP_NOTE_LENGTH, true);
+      const noteId = requireBackupString(noteValue.noteId, `note ${noteIndex + 1} id`, MAX_BACKUP_STRING_LENGTH);
+      const text = requireBackupString(noteValue.text, `note ${noteIndex + 1}`, MAX_BACKUP_STRING_LENGTH, true);
       if (!noteId.trim() || !text.trim()) throw new Error(`A note in “${header}” is empty.`);
 
-      const createdAt = optionalBackupString(noteValue.createdAt, 'created time', 100);
-      const updatedAt = optionalBackupString(noteValue.updatedAt, 'updated time', 100);
+      const createdAt = optionalBackupString(noteValue.createdAt, 'created time', MAX_BACKUP_STRING_LENGTH);
+      const updatedAt = optionalBackupString(noteValue.updatedAt, 'updated time', MAX_BACKUP_STRING_LENGTH);
       let sourceMetadata: BackupNote['sourceMetadata'];
       if (noteValue.sourceMetadata !== undefined) {
         if (!isRecord(noteValue.sourceMetadata)) throw new Error(`Source details for a note in “${header}” are invalid.`);
@@ -1087,18 +1098,20 @@ function parseLibraryBackup(serializedBackup: string): LibraryBackup {
         if (kind !== undefined && kind !== 'voice' && kind !== 'text' && kind !== 'image') {
           throw new Error(`Source type for a note in “${header}” is invalid.`);
         }
-        const transcript = optionalBackupString(noteValue.sourceMetadata.transcript, 'transcript', MAX_BACKUP_NOTE_LENGTH, true);
-        const summary = optionalBackupString(noteValue.sourceMetadata.summary, 'summary', MAX_BACKUP_NOTE_LENGTH, true);
-        const sourceNoteId = optionalBackupString(noteValue.sourceMetadata.noteId, 'source note id', 200);
-        const sourceTopic = optionalBackupString(noteValue.sourceMetadata.sectionHeader, 'source topic', 120);
-        const sourceText = optionalBackupString(noteValue.sourceMetadata.text, 'source text', MAX_BACKUP_NOTE_LENGTH, true);
-        const transcriptionError = optionalBackupString(noteValue.sourceMetadata.transcriptionError, 'transcription error', MAX_BACKUP_NOTE_LENGTH, true);
+        const transcript = optionalBackupString(noteValue.sourceMetadata.transcript, 'transcript', MAX_BACKUP_STRING_LENGTH, true);
+        const summary = optionalBackupString(noteValue.sourceMetadata.summary, 'summary', MAX_BACKUP_STRING_LENGTH, true);
+        const sourceNoteId = optionalBackupString(noteValue.sourceMetadata.noteId, 'source note id', MAX_BACKUP_STRING_LENGTH);
+        const sourceTopic = optionalBackupString(noteValue.sourceMetadata.sectionHeader, 'source topic', MAX_BACKUP_STRING_LENGTH);
+        const selectedTopic = optionalBackupString(noteValue.sourceMetadata.selectedTopic, 'selected topic', MAX_BACKUP_STRING_LENGTH);
+        const sourceText = optionalBackupString(noteValue.sourceMetadata.text, 'source text', MAX_BACKUP_STRING_LENGTH, true);
+        const transcriptionError = optionalBackupString(noteValue.sourceMetadata.transcriptionError, 'transcription error', MAX_BACKUP_STRING_LENGTH, true);
         sourceMetadata = {
           ...(kind ? { kind } : {}),
           ...(transcript ? { transcript } : {}),
           ...(summary ? { summary } : {}),
           ...(sourceNoteId ? { noteId: sourceNoteId } : {}),
           ...(sourceTopic ? { sectionHeader: sourceTopic } : {}),
+          ...(selectedTopic ? { selectedTopic } : {}),
           ...(sourceText ? { text: sourceText } : {}),
           ...(transcriptionError ? { transcriptionError } : {}),
         };
@@ -1122,6 +1135,21 @@ function parseLibraryBackup(serializedBackup: string): LibraryBackup {
     exportedAt: typeof value.exportedAt === 'string' ? value.exportedAt : '',
     topics,
   };
+}
+
+function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < value.length &&
+        value.charCodeAt(index + 1) >= 0xdc00 && value.charCodeAt(index + 1) <= 0xdfff) {
+      bytes += 4;
+      index += 1;
+    } else bytes += 3;
+  }
+  return bytes;
 }
 
 function requireBackupString(value: unknown, label: string, maxLength: number, multiline = false): string {

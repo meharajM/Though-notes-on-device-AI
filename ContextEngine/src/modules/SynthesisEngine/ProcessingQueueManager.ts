@@ -51,6 +51,13 @@ export interface QueueEvent {
   attempts?: number;
 }
 
+export interface QueueThoughtUpdates {
+  transcript?: string;
+  selectedTopic?: string | null;
+  sourceContext?: SourceContextReference;
+  sourceMetadata?: NoteSourceMetadata;
+}
+
 type QueueListener = (state: QueueState, event: QueueEvent) => void;
 export type QueueSettledResult = 'idle' | 'blocked' | 'clarification' | 'timeout';
 type QueueAddOptions = {
@@ -72,6 +79,7 @@ export class ProcessingQueueManager {
   private static cooldownTimer: ReturnType<typeof setTimeout> | null = null;
   private static listeners = new Set<QueueListener>();
   private static recentlyCompletedSourceIds = new Map<string, string>();
+  private static editingThoughtIds = new Set<string>();
   private static state: QueueState = {
     pendingCount: 0,
     isProcessing: false,
@@ -292,7 +300,7 @@ export class ProcessingQueueManager {
       timestamp: new Date().toISOString(),
       attempts: 0,
       kind,
-      selectedTopic: options.selectedTopic ?? null,
+      selectedTopic: options.selectedTopic ?? sourceContext?.sourceMetadata?.selectedTopic ?? null,
       skipVoiceDelay: options.skipVoiceDelay ?? false,
       sourceMetadata: options.sourceMetadata,
       sourceContext,
@@ -310,42 +318,70 @@ export class ProcessingQueueManager {
 
   static updateQueuedThought(
     thoughtId: string,
-    updates: {
-      transcript?: string;
-      selectedTopic?: string | null;
-      sourceContext?: SourceContextReference;
-      sourceMetadata?: NoteSourceMetadata;
-    },
+    updates: QueueThoughtUpdates,
   ): boolean {
     const index = this.queue.findIndex(item => item.id === thoughtId);
     if (index === -1 || this.queue[index].id === this.state.currentThoughtId) {
       return false;
     }
 
+    this.applyQueuedThoughtUpdates(index, thoughtId, updates);
+    return true;
+  }
+
+  static async updateQueuedThoughtPersisted(
+    thoughtId: string,
+    updates: QueueThoughtUpdates,
+    persist: (thought: PendingThought, updates: QueueThoughtUpdates) => Promise<boolean>,
+  ): Promise<boolean> {
+    const index = this.queue.findIndex(item => item.id === thoughtId);
+    const thought = this.queue[index];
+    if (!thought || thought.id === this.state.currentThoughtId || this.editingThoughtIds.has(thoughtId)) {
+      return false;
+    }
+
+    this.editingThoughtIds.add(thoughtId);
+    try {
+      if (!await persist({ ...thought }, updates)) return false;
+      const currentIndex = this.queue.findIndex(item => item.id === thoughtId);
+      if (currentIndex === -1 || this.queue[currentIndex] !== thought || thoughtId === this.state.currentThoughtId) {
+        return false;
+      }
+      this.applyQueuedThoughtUpdates(currentIndex, thoughtId, updates);
+      return true;
+    } finally {
+      this.editingThoughtIds.delete(thoughtId);
+      if (!this.isProcessing && this.queue.length > 0 && !this.state.blockedReason && !this.state.clarification) {
+        this.processNext().catch(error => {
+          console.error('[Queue] Failed to resume after a durable edit:', error);
+        });
+      }
+    }
+  }
+
+  private static applyQueuedThoughtUpdates(index: number, thoughtId: string, updates: QueueThoughtUpdates): void {
+    const current = this.queue[index];
+    const sourceMetadata = updates.transcript?.trim() && updates.transcript.trim() !== current.transcript
+      ? { ...(updates.sourceMetadata ?? current.sourceMetadata ?? current.sourceContext?.sourceMetadata), summary: undefined }
+      : updates.sourceMetadata ?? current.sourceMetadata;
     this.queue[index] = {
-      ...this.queue[index],
-      transcript: updates.transcript?.trim() || this.queue[index].transcript,
+      ...current,
+      transcript: updates.transcript?.trim() || current.transcript,
       selectedTopic:
-        updates.selectedTopic !== undefined ? updates.selectedTopic : this.queue[index].selectedTopic ?? null,
-      sourceMetadata: updates.transcript?.trim() && updates.transcript.trim() !== this.queue[index].transcript
-        ? { ...(updates.sourceMetadata ?? this.queue[index].sourceMetadata ?? this.queue[index].sourceContext?.sourceMetadata), summary: undefined }
-        : updates.sourceMetadata ?? this.queue[index].sourceMetadata,
-      sourceContext: updates.sourceContext ?? this.queue[index].sourceContext,
+        updates.selectedTopic !== undefined ? updates.selectedTopic : current.selectedTopic ?? null,
+      sourceMetadata: updates.selectedTopic !== undefined ? { ...sourceMetadata, selectedTopic: updates.selectedTopic } : sourceMetadata,
+      sourceContext: updates.sourceContext ?? current.sourceContext,
       clarification: undefined,
     };
 
     const clearsClarification = this.state.clarification?.thoughtId === thoughtId;
-
     this.syncState(
       {
         pendingCount: this.queue.length,
         lastError: null,
         ...(clearsClarification ? { clarification: null } : {}),
       },
-      {
-        type: 'queued',
-        thoughtId,
-      },
+      { type: 'queued', thoughtId },
     );
 
     if (clearsClarification) {
@@ -353,8 +389,6 @@ export class ProcessingQueueManager {
         console.error('[Queue] Failed to resume after clarification edit:', error);
       });
     }
-
-    return true;
   }
 
   static resolveClarification(thoughtId: string, selectedTopic: string): boolean {
@@ -547,6 +581,7 @@ export class ProcessingQueueManager {
     this.cooldownTimer = null;
     this.listeners.clear();
     this.recentlyCompletedSourceIds.clear();
+    this.editingThoughtIds.clear();
     this.state = {
       pendingCount: 0,
       isProcessing: false,
@@ -601,6 +636,7 @@ export class ProcessingQueueManager {
     }
 
     const thought = this.queue[0];
+    if (this.editingThoughtIds.has(thought.id)) return;
     this.isProcessing = true;
     this.syncState(
       {

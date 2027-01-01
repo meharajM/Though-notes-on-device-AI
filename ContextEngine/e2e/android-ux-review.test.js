@@ -90,7 +90,6 @@ androidUxSuite('Android UX review journey', () => {
 
     await element(by.id('tab_import')).tap();
     await element(by.id('context_scroll')).scroll(1200, 'up');
-    await expect(element(by.id('import_source_text_button'))).not.toExist();
     await expect(element(by.id('import_topic_browse_button'))).not.toExist();
     await show('import_text_input', 200);
     await capture('04-import-empty');

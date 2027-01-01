@@ -29,6 +29,34 @@ class LiteRtResponseTest {
     }
 
     @Test
+    fun `route responses do not require the unused refined text field`() {
+        assertEquals("-", synthesisRefinedText("route", null))
+        assertEquals("-", synthesisRefinedText("route", "  "))
+        assertEquals("Plan", synthesisRefinedText("route", "Plan"))
+        assertEquals(null, synthesisRefinedText("summary", null))
+        assertFalse(isValidSynthesisPayload("Work", synthesisRefinedText("summary", null), emptyList<String>()))
+        assertTrue(isValidSynthesisPayload("Work", synthesisRefinedText("route", null), emptyList<String>()))
+    }
+
+    @Test
+    fun `route repair accepts only a complete candidate id or new topic marker`() {
+        assertEquals("T1", normalizedRouteChoice(" T1 "))
+        assertEquals("T12", normalizedRouteChoice("`t12`."))
+        assertEquals("NEW", normalizedRouteChoice("new"))
+        assertNull(normalizedRouteChoice("T0"))
+        assertNull(normalizedRouteChoice("T1 because it fits"))
+        assertNull(normalizedRouteChoice("Community Garden"))
+    }
+
+    @Test
+    fun `response failures expose only a bounded category`() {
+        assertEquals("invalid_json", synthesisFallbackReason(org.json.JSONException("bad json")))
+        assertEquals("incomplete_payload", synthesisFallbackReason(IllegalArgumentException("Incomplete synthesis response")))
+        assertEquals("invalid_clarification_flag", synthesisFallbackReason(IllegalArgumentException("Invalid clarification flag")))
+        assertEquals("invalid_response", synthesisFallbackReason(IllegalStateException("private model output")))
+    }
+
+    @Test
     fun `streamed chunks form complete JSON without cancelling successful inference`() = runBlocking {
         var cancelled = false
         val result = collectLiteRtResponse(

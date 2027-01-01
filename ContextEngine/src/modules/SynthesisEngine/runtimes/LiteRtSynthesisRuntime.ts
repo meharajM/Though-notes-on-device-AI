@@ -1,7 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 
-import { getDefaultSynthesisModel, toLiteRtModelConfig } from '../models';
+import { getDefaultSynthesisModel, getModelPromptReserve, toLiteRtModelConfig } from '../models';
 import { MAX_PROMPT_BYTES, MAX_SUMMARY_BYTES, SynthesisEngine, utf8Length } from '../index';
 import { normalizeSynthesizedThought, RuntimeReadiness, SynthesisRuntime, SynthesizedThought } from './types';
 import type { LiteRtModelConfig, TopicContext } from './types';
@@ -14,7 +14,8 @@ interface LiteRtNativeModule {
     transcript: string;
     existingTopics: string[];
     prompt?: string;
-  }): Promise<Partial<SynthesizedThought>>;
+    task?: 'summary' | 'route';
+  }): Promise<Partial<SynthesizedThought> & { fallbackReason?: string }>;
   benchmark(fixtures: string[]): Promise<Record<string, unknown>>;
   release(): Promise<void>;
 }
@@ -87,6 +88,20 @@ export class LiteRtSynthesisRuntime implements SynthesisRuntime {
     }
 
     try {
+      const cacheDirExists = await withTimeout(
+        RNFS.exists(this.modelConfig.cacheDir),
+        OPERATION_TIMEOUT_MS,
+        'LiteRT-LM cache directory lookup timed out in JavaScript.',
+      );
+      onProgress?.();
+      if (!cacheDirExists) {
+        await withTimeout(
+          RNFS.mkdir(this.modelConfig.cacheDir),
+          OPERATION_TIMEOUT_MS,
+          'LiteRT-LM cache directory creation timed out in JavaScript.',
+        );
+        onProgress?.();
+      }
       await withTimeout(LiteRtModule.loadModel({
         ...this.modelConfig,
         modelPath,
@@ -131,7 +146,7 @@ export class LiteRtSynthesisRuntime implements SynthesisRuntime {
 
   async extractReminder(prompt: string): Promise<string> {
     if (!this.ready || !LiteRtModule?.extractReminder) throw new Error('Local reminder model is unavailable');
-    if (utf8Length(prompt) > Math.min(MAX_PROMPT_BYTES, this.modelConfig.maxTokens - 384)) {
+    if (utf8Length(prompt) > Math.min(MAX_PROMPT_BYTES, this.modelConfig.maxTokens - getModelPromptReserve())) {
       throw new Error('Reminder prompt exceeds the bounded input budget');
     }
     try {
@@ -160,7 +175,7 @@ export class LiteRtSynthesisRuntime implements SynthesisRuntime {
       input.task,
     );
 
-    if (utf8Length(prompt) > Math.min(MAX_PROMPT_BYTES, this.modelConfig.maxTokens - 384)) {
+    if (utf8Length(prompt) > Math.min(MAX_PROMPT_BYTES, this.modelConfig.maxTokens - getModelPromptReserve())) {
       throw new Error('Synthesis prompt exceeds the bounded input budget');
     }
 
@@ -170,21 +185,23 @@ export class LiteRtSynthesisRuntime implements SynthesisRuntime {
           transcript: input.transcript,
           existingTopics: input.existingTopics,
           prompt,
+          task: input.task,
         }),
         INFERENCE_TIMEOUT_MS,
         'LiteRT-LM synthesis timed out in JavaScript.',
       );
+      if (input.task === 'route' && result.source === 'raw-fallback' && result.fallbackReason === 'missing_json_object') {
+        return normalizeSynthesizedThought({ topic: 'NEW', refinedText: '-', tags: [] }, input.transcript, 'litert');
+      }
+      if (result.source === 'raw-fallback') {
+        throw new Error(`LiteRT ${input.task ?? 'summary'} response rejected: ${result.fallbackReason ?? 'unspecified_fallback'}`);
+      }
       if (
-        result.source === 'raw-fallback' ||
         typeof result.topic !== 'string' || !result.topic.trim() ||
         typeof result.refinedText !== 'string' || !result.refinedText.trim() ||
         (result.tags !== undefined && !Array.isArray(result.tags))
       ) {
-        return normalizeSynthesizedThought(
-          { topic: 'Inbox', refinedText: input.transcript, tags: ['fallback'] },
-          input.transcript,
-          'raw-fallback',
-        );
+        throw new Error(`LiteRT ${input.task ?? 'summary'} response rejected: invalid_payload`);
       }
       // The native bridge retains its refinedText wire field; it carries only the model summary.
       const summary = input.task === 'route' ? undefined : result.refinedText!.trim();

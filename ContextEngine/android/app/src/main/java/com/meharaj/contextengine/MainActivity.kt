@@ -23,7 +23,6 @@ class MainActivity : ReactActivity() {
     super.onCreate(savedInstanceState)
     AssistantCaptureHandler.handle(this, intent) { EventEmitter.notifyIncomingSharedContentAvailable() }
     handleQuickCapture(intent)
-    handleQuickRecord(intent)
     handleStopActiveRecording(intent)
     handleIncomingSharedContent(intent)
   }
@@ -40,7 +39,6 @@ class MainActivity : ReactActivity() {
     setIntent(intent)
     AssistantCaptureHandler.handle(this, intent) { EventEmitter.notifyIncomingSharedContentAvailable() }
     handleQuickCapture(intent)
-    handleQuickRecord(intent)
     handleStopActiveRecording(intent)
     handleIncomingSharedContent(intent)
   }
@@ -72,13 +70,6 @@ class MainActivity : ReactActivity() {
     }
   }
 
-  private fun handleQuickRecord(intent: Intent?) {
-    if (intent?.action == ACTION_QUICK_RECORD) {
-      intent.action = null
-      EventEmitter.queueQuickRecordRequest()
-    }
-  }
-
   private fun handleStopActiveRecording(intent: Intent?) {
     if (intent?.action == ACTION_STOP_ACTIVE_RECORDING) {
       intent.action = null
@@ -101,7 +92,6 @@ class MainActivity : ReactActivity() {
 
   companion object {
     const val ACTION_QUICK_CAPTURE = "com.meharaj.contextengine.action.QUICK_CAPTURE"
-    const val ACTION_QUICK_RECORD = "com.meharaj.contextengine.action.QUICK_RECORD"
     const val ACTION_STOP_ACTIVE_RECORDING = "com.meharaj.contextengine.action.STOP_ACTIVE_RECORDING"
   }
 }

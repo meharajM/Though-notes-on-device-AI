@@ -6,6 +6,7 @@ export interface NoteSourceMetadata {
   summary?: string;
   noteId?: string;
   sectionHeader?: string;
+  selectedTopic?: string | null;
   text?: string;
   audioFilePath?: string | null;
   transcriptionError?: string | null;

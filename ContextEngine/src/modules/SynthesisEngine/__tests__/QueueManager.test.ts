@@ -86,6 +86,70 @@ describe('ProcessingQueueManager', () => {
     expect(thought.sourceMetadata?.summary).toBeUndefined();
   });
 
+  it('restores an explicitly selected topic from durable source metadata', () => {
+    ProcessingQueueManager.setProcessingBlockedReason('Hold');
+    ProcessingQueueManager.addToQueue('Saved note', 'text', {
+      sectionHeader: 'Inbox',
+      thoughtText: 'Saved note',
+      noteId: 'selected-topic-source',
+      sourceMetadata: { selectedTopic: 'Work' },
+    }, { noteId: 'selected-topic-source' });
+
+    expect(ProcessingQueueManager.getQueueSnapshot()[0].selectedTopic).toBe('Work');
+  });
+
+  it('updates the queue only after the durable edit succeeds and keeps processing behind the write', async () => {
+    ProcessingQueueManager.setProcessingBlockedReason('Hold');
+    const id = ProcessingQueueManager.addToQueue('Original durable text');
+    let finishWrite!: (saved: boolean) => void;
+    const persist = jest.fn(() => new Promise<boolean>(resolve => { finishWrite = resolve; }));
+    const edit = ProcessingQueueManager.updateQueuedThoughtPersisted(
+      id,
+      { transcript: 'Edited durable text' },
+      persist,
+    );
+
+    ProcessingQueueManager.setProcessingBlockedReason(null);
+    expect(ProcessingQueueManager.getState().isProcessing).toBe(false);
+    expect(ProcessingQueueManager.getQueueSnapshot()[0].transcript).toBe('Original durable text');
+
+    finishWrite(true);
+    await expect(edit).resolves.toBe(true);
+    expect(ProcessingQueueManager.getQueueSnapshot()[0].transcript).toBe('Edited durable text');
+    expect(persist).toHaveBeenCalledWith(expect.objectContaining({ id, transcript: 'Original durable text' }), {
+      transcript: 'Edited durable text',
+    });
+  });
+
+  it('leaves the queue unchanged when durable edit persistence fails', async () => {
+    ProcessingQueueManager.setProcessingBlockedReason('Hold');
+    const id = ProcessingQueueManager.addToQueue('Original durable text');
+    await expect(ProcessingQueueManager.updateQueuedThoughtPersisted(
+      id,
+      { transcript: 'Edited durable text' },
+      async () => false,
+    )).resolves.toBe(false);
+
+    expect(ProcessingQueueManager.getQueueSnapshot()[0].transcript).toBe('Original durable text');
+  });
+
+  it('releases the edit guard after a persistence error so the user can retry', async () => {
+    ProcessingQueueManager.setProcessingBlockedReason('Hold');
+    const id = ProcessingQueueManager.addToQueue('Original durable text');
+    await expect(ProcessingQueueManager.updateQueuedThoughtPersisted(
+      id,
+      { transcript: 'Edited durable text' },
+      async () => { throw new Error('disk write failed'); },
+    )).rejects.toThrow('disk write failed');
+
+    await expect(ProcessingQueueManager.updateQueuedThoughtPersisted(
+      id,
+      { transcript: 'Edited durable text' },
+      async () => true,
+    )).resolves.toBe(true);
+    expect(ProcessingQueueManager.getQueueSnapshot()[0].transcript).toBe('Edited durable text');
+  });
+
   it('adds items to the queue and publishes queue state', () => {
     const events: string[] = [];
     const unsubscribe = ProcessingQueueManager.subscribe((_, event) => {

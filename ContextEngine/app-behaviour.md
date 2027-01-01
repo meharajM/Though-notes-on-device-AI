@@ -44,6 +44,7 @@ Expected behavior:
 - Non-empty transcript queues as `voice`.
 - Empty transcript does not queue.
 - The WAV stays in app-owned retained storage until its transcript is durably saved to Inbox. If Inbox save fails, preserve the WAV and save a recovery note before reporting the capture as retained.
+- Local file transcription has a five-minute ceiling. On timeout, stop decoding, keep the WAV attached to the durable Inbox note, and offer the existing retry action instead of leaving transcription pending indefinitely.
 - Start/stop/transcribe failures surface error state and clear busy state.
 
 ### 3) Edit/re-synthesize note (`Implemented`)
@@ -248,6 +249,8 @@ Run for each release candidate:
 10. Ambiguous topic routing holds the item, presents options, and resumes into the selected topic without duplicating the Inbox source.
 11. Search finds note text, transcript, and topic matches; opening a result reaches the existing topic thread.
 12. Valid backup restore adds missing notes and skips repeats; malformed/oversized archives leave the existing library unchanged.
+13. Saving an edit to a Waiting item persists its latest text and optional topic by note ID before processing resumes; both survive app restart.
+14. Android app capture, widget capture, and retained-audio recovery cannot own or alter the same microphone or recording file at the same time; widget Stop reports success only after the WAV is durable.
 
 Validated roadmap additions:
 1. Edit/re-synthesis works for queue and persisted items with metadata preserved.

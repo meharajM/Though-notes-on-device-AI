@@ -49,6 +49,17 @@ const mockLoadAppPreferences = jest.fn(async () => null as {
 const mockSaveAppPreferences = jest.fn(async () => undefined);
 
 jest.mock('../../modules/AudioEngine/AudioEngineImpl', () => ({
+  audioEngine: {
+    initializeModels: mockInitializeModels,
+    stopWakeWordDetection: jest.fn(async () => undefined),
+    startWakeWordDetection: jest.fn(async () => undefined),
+    startRecording: mockStartRecording,
+    getCaptureInputLabel: mockGetCaptureInputLabel,
+    stopRecording: mockStopRecording,
+    transcribeFile: mockTranscribeFile,
+    deleteRetainedAudioFile: mockDeleteRetainedAudioFile,
+    recoverInterruptedRecordings: mockRecoverInterruptedRecordings,
+  },
   AudioEngineImpl: jest.fn().mockImplementation(() => ({
     initializeModels: mockInitializeModels,
     stopWakeWordDetection: jest.fn(async () => undefined),
@@ -71,6 +82,8 @@ jest.mock('../../modules/SynthesisEngine/SynthesisService', () => ({
   SynthesisService: {
     configure: mockConfigure,
     initialize: mockInitialize,
+    beginAudioCapture: jest.fn(async () => undefined),
+    endAudioCapture: jest.fn(),
     release: jest.fn(async () => undefined),
     synthesize: jest.fn(),
     getLiteRtReadiness: jest.fn(),
@@ -95,6 +108,7 @@ jest.mock('../../modules/ContextManager', () => ({
     ),
     removeThought: jest.fn(),
     updateThought: jest.fn(),
+    updateThoughtAndResolveSection: jest.fn(async () => 'Inbox'),
   },
 }));
 
@@ -197,7 +211,7 @@ describe('useAppStore', () => {
     const original = useAppStore.getState();
     const originalPlatform = Platform.OS;
     const originalEmitter = NativeModules.EventEmitter;
-    const stopWidgetVoiceCapture = jest.fn(async () => undefined);
+    const stopWidgetVoiceCapture = jest.fn(async () => true);
     const recoverInterruptedRecordings = jest.fn(async () => 1);
     const retryRetainedInboxAudio = jest.fn(async () => ({ recovered: 1, hasMore: false }));
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
@@ -223,6 +237,71 @@ describe('useAppStore', () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
       Object.defineProperty(NativeModules, 'EventEmitter', { configurable: true, value: originalEmitter });
     }
+  });
+
+  it('reports a widget recording finalization failure instead of claiming it was saved', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const original = useAppStore.getState();
+    const originalPlatform = Platform.OS;
+    const originalEmitter = NativeModules.EventEmitter;
+    const stopWidgetVoiceCapture = jest.fn(async () => false);
+    const recoverInterruptedRecordings = jest.fn(async () => 0);
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    Object.defineProperty(NativeModules, 'EventEmitter', {
+      configurable: true,
+      value: { stopWidgetVoiceCapture },
+    });
+    useAppStore.setState({
+      widgetVoiceCaptureActive: true,
+      recordingState: 'recording',
+      isRecording: true,
+      recoverInterruptedRecordings,
+    });
+    try {
+      await useAppStore.getState().stopCapture();
+      expect(stopWidgetVoiceCapture).toHaveBeenCalledTimes(1);
+      expect(recoverInterruptedRecordings).not.toHaveBeenCalled();
+      expect(useAppStore.getState()).toMatchObject({
+        widgetVoiceCaptureActive: false,
+        recordingState: 'error',
+        status: expect.stringContaining('did not save audio'),
+      });
+    } finally {
+      useAppStore.setState(original);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+      Object.defineProperty(NativeModules, 'EventEmitter', { configurable: true, value: originalEmitter });
+    }
+  });
+
+  it('persists a Waiting note edit and selected topic before updating the queue', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const { ProcessingQueueManager } = require('../../modules/SynthesisEngine/ProcessingQueueManager') as typeof import('../../modules/SynthesisEngine/ProcessingQueueManager');
+    const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
+    ProcessingQueueManager.setProcessingBlockedReason('Test hold');
+    const queueId = ProcessingQueueManager.addToQueue(
+      'Original note',
+      'text',
+      { sectionHeader: 'Inbox', thoughtText: 'Original note', noteId: 'waiting-note' },
+      { noteId: 'waiting-note' },
+    );
+
+    await expect(useAppStore.getState().updateQueuedThought(queueId, {
+      transcript: 'Edited note',
+      selectedTopic: 'Work',
+    })).resolves.toBe(true);
+
+    expect(ContextManager.updateThoughtAndResolveSection).toHaveBeenCalledWith(
+      'Inbox',
+      'waiting-note',
+      expect.objectContaining({
+        text: 'Edited note',
+        sourceMetadata: expect.objectContaining({ selectedTopic: 'Work' }),
+      }),
+    );
+    expect(ProcessingQueueManager.getQueueSnapshot()[0]).toMatchObject({
+      transcript: 'Edited note',
+      selectedTopic: 'Work',
+    });
   });
 
   it('shows the widget recording as active when the app returns to foreground', async () => {
@@ -322,8 +401,10 @@ describe('useAppStore', () => {
     }
   });
 
-  it('queues durable Inbox work without blocking local capture on model initialization', async () => {
+  it('defers iOS Whisper warm-up while queuing durable Inbox work', async () => {
     const { useAppStore } = require('../store') as typeof import('../store');
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const queueInboxForSynthesis = jest.fn(async () => 2);
     (NativeModules.LiteRtModule.getDeviceReadiness as jest.Mock).mockResolvedValueOnce({
       checkAvailable: true,
@@ -372,13 +453,17 @@ describe('useAppStore', () => {
     const originalQueueInboxForSynthesis = storeState.queueInboxForSynthesis;
     storeState.queueInboxForSynthesis = queueInboxForSynthesis;
 
-    await useAppStore.getState().initializeEngine();
-    useAppStore.setState({ queueInboxForSynthesis: originalQueueInboxForSynthesis });
+    try {
+      await useAppStore.getState().initializeEngine();
+    } finally {
+      useAppStore.setState({ queueInboxForSynthesis: originalQueueInboxForSynthesis });
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+    }
 
-    expect(mockInitializeModels).toHaveBeenCalledTimes(1);
+    expect(mockInitializeModels).not.toHaveBeenCalled();
     expect(mockInitialize).not.toHaveBeenCalled();
     expect(queueInboxForSynthesis).toHaveBeenCalledWith({ announce: false });
-    expect(useAppStore.getState().status).toBe('Idle');
+    expect(useAppStore.getState().status).toBe('Ready for local capture');
   });
 
   it('starts the selected model download on an eligible physical Android device', async () => {
@@ -677,6 +762,32 @@ describe('useAppStore', () => {
     await useAppStore.getState().addThought('Replace the kitchen filter');
     await ProcessingQueueManager.waitUntilSettled();
     expect(useAppStore.getState().status).toBe('Organized into Home');
+  });
+
+  it('includes LiteRT readiness detail when a durable note falls back to Inbox', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const { ProcessingQueueManager } = require('../../modules/SynthesisEngine/ProcessingQueueManager') as typeof import('../../modules/SynthesisEngine/ProcessingQueueManager');
+    const { SynthesisService } = require('../../modules/SynthesisEngine/SynthesisService') as typeof import('../../modules/SynthesisEngine/SynthesisService');
+    await useAppStore.getState().initializeEngine({ eagerAudio: false, eagerSynthesis: false });
+    useAppStore.setState({ liteRtEnabled: true, selectedModelInstalled: true });
+    (SynthesisService.getLiteRtReadiness as jest.Mock).mockReturnValue({
+      available: false,
+      status: 'error',
+      detail: 'LiteRT-LM model load failed: cache is not writable.',
+    });
+    (SynthesisService.synthesize as jest.Mock).mockResolvedValueOnce({
+      topic: 'Inbox',
+      refinedText: 'Keep this note safe',
+      tags: [],
+      source: 'raw-fallback',
+    });
+
+    await useAppStore.getState().addThought('Keep this note safe');
+    await ProcessingQueueManager.waitUntilSettled();
+
+    expect(useAppStore.getState().status).toBe(
+      'Saved to Inbox: the writing helper could not start. LiteRT-LM model load failed: cache is not writable.',
+    );
   });
 
   it('does not enqueue a capture when durable Inbox persistence fails', async () => {
@@ -1468,8 +1579,7 @@ describe('useAppStore', () => {
       expect(ContextManager.appendThought).toHaveBeenCalledWith(
         'Inbox',
         preview.transcript,
-        expect.objectContaining({ noteId: 'shared-atlas-1', sourceTranscript: preview.transcript,
-          sourceMetadata: expect.objectContaining({ summary: preview.summary }) }),
+        expect.objectContaining({ noteId: 'shared-atlas-1', sourceTranscript: preview.transcript }),
       );
       expect(ContextManager.commitSynthesisResult).toHaveBeenCalledWith(
         { sectionHeader: 'Inbox', thoughtText: preview.transcript, noteId: 'shared-atlas-1' },
@@ -1478,13 +1588,13 @@ describe('useAppStore', () => {
         expect.objectContaining({ noteId: 'shared-atlas-1', sourceTranscript: preview.transcript,
           sourceMetadata: expect.objectContaining({ summary: preview.summary }) }),
       );
-      expect(loadContext).toHaveBeenCalledTimes(1);
+      expect(loadContext).toHaveBeenCalledTimes(2);
     } finally {
       useAppStore.setState(original);
     }
   });
 
-  it('keeps shared text for manual import when local synthesis falls back', async () => {
+  it('saves shared text to Inbox before acknowledging when local synthesis falls back', async () => {
     const { useAppStore } = require('../store') as typeof import('../store');
     const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
     const original = useAppStore.getState();
@@ -1511,16 +1621,77 @@ describe('useAppStore', () => {
     try {
       await expect(
         useAppStore.getState().autoFileSharedContent('Shared reply needing manual filing', 'shared-manual-1'),
-      ).resolves.toBe(false);
+      ).resolves.toBe(true);
 
-      expect(ContextManager.appendThought).not.toHaveBeenCalled();
+      expect(ContextManager.appendThought).toHaveBeenCalledWith(
+        'Inbox',
+        'Shared reply needing manual filing',
+        expect.objectContaining({ noteId: 'shared-manual-1' }),
+      );
       expect(ContextManager.commitSynthesisResult).not.toHaveBeenCalled();
     } finally {
       useAppStore.setState(original);
     }
   });
 
-  it('keeps a shared response for manual filing when the model cannot name a topic', async () => {
+  it('acknowledges a shared note after durable Inbox save when Gemma is unavailable', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
+    const original = useAppStore.getState();
+    const analyzeImportDraft = jest.fn();
+    (ContextManager.readContext as jest.Mock).mockResolvedValueOnce([]);
+    useAppStore.setState({
+      preferencesHydrated: true,
+      liteRtEnabled: true,
+      selectedModelInstalled: false,
+      selectedModelDownloading: true,
+      analyzeImportDraft,
+    });
+
+    try {
+      await expect(useAppStore.getState().autoFileSharedContent('Save this while Gemma downloads', 'shared-offline-1'))
+        .resolves.toBe(true);
+      expect(ContextManager.appendThought).toHaveBeenCalledWith(
+        'Inbox',
+        'Save this while Gemma downloads',
+        expect.objectContaining({ noteId: 'shared-offline-1' }),
+      );
+      expect(analyzeImportDraft).not.toHaveBeenCalled();
+    } finally {
+      useAppStore.setState(original);
+    }
+  });
+
+  it('advances the share outbox after an organization error once Inbox persistence succeeded', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
+    const original = useAppStore.getState();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    (ContextManager.readContext as jest.Mock).mockResolvedValueOnce([]);
+    useAppStore.setState({
+      preferencesHydrated: true,
+      liteRtEnabled: true,
+      selectedModelInstalled: true,
+      selectedModelDownloading: false,
+      analyzeImportDraft: jest.fn(async () => { throw new Error('temporary model failure'); }),
+    });
+
+    try {
+      await expect(useAppStore.getState().autoFileSharedContent('Keep this safe', 'shared-retry-1'))
+        .resolves.toBe(true);
+      expect(ContextManager.appendThought).toHaveBeenCalledWith(
+        'Inbox',
+        'Keep this safe',
+        expect.objectContaining({ noteId: 'shared-retry-1' }),
+      );
+      expect(useAppStore.getState().status).toMatch(/^Saved to Inbox:/);
+    } finally {
+      warn.mockRestore();
+      useAppStore.setState(original);
+    }
+  });
+
+  it('keeps a shared response durably in Inbox when the model cannot name a topic', async () => {
     const { useAppStore } = require('../store') as typeof import('../store');
     const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
     const original = useAppStore.getState();
@@ -1545,8 +1716,12 @@ describe('useAppStore', () => {
 
     try {
       await expect(useAppStore.getState().autoFileSharedContent('An answer without a topic', 'shared-no-topic'))
-        .resolves.toBe(false);
-      expect(ContextManager.appendThought).not.toHaveBeenCalled();
+        .resolves.toBe(true);
+      expect(ContextManager.appendThought).toHaveBeenCalledWith(
+        'Inbox',
+        'An answer without a topic',
+        expect.objectContaining({ noteId: 'shared-no-topic' }),
+      );
       expect(ContextManager.commitSynthesisResult).not.toHaveBeenCalled();
     } finally {
       useAppStore.setState(original);
@@ -1938,6 +2113,36 @@ describe('useAppStore', () => {
     expect(ContextManager.updateThought).not.toHaveBeenCalled();
     expect(mockDeleteRetainedAudioFile).not.toHaveBeenCalled();
     expect(useAppStore.getState().recordingState).toBe('idle');
+  });
+
+  it('keeps timed-out retained audio in Inbox and reports that it can be retried', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
+    const retainedPath = '/mock/path/retained-audio/contextengine-retained-timeout.wav';
+    const thought = {
+      id: 'voice-retained-timeout',
+      noteId: 'voice-retained-timeout',
+      sectionHeader: 'Inbox',
+      text: 'Voice capture retained',
+      sourceKind: 'voice',
+      sourceTranscript: 'Voice capture retained',
+      sourceMetadata: { kind: 'voice', transcript: 'Voice capture retained', audioFilePath: retainedPath },
+    };
+    (ContextManager.readContext as jest.Mock).mockResolvedValue([{ header: 'Inbox', content: 'raw' }]);
+    (ContextManager.getInboxThoughts as jest.Mock).mockReturnValue([thought]);
+    mockTranscribeFile.mockResolvedValue({ text: '', error: 'Transcription timed out', audioFilePath: retainedPath });
+
+    const retried = await useAppStore.getState().retranscribeRetainedAudioFromNote({
+      sectionHeader: 'Inbox',
+      noteId: thought.noteId,
+      thoughtText: thought.text,
+      audioFilePath: retainedPath,
+    });
+
+    expect(retried).toBe(false);
+    expect(ContextManager.updateThought).not.toHaveBeenCalled();
+    expect(mockDeleteRetainedAudioFile).not.toHaveBeenCalled();
+    expect(useAppStore.getState().status).toBe('Transcription timed out; audio remains in Inbox. Retry when ready.');
   });
 
   it('preserves retained audio when retry transcription reports an error with partial text', async () => {

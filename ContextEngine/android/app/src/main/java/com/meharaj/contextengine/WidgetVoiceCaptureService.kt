@@ -25,6 +25,79 @@ import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal enum class AndroidCaptureOwner { APP, WIDGET }
+
+internal class WidgetCaptureRecoveryGate {
+    private val lock = Any()
+    private var startingOwner: AndroidCaptureOwner? = null
+    private var activeOwner: AndroidCaptureOwner? = null
+    private var finalizingOwner: AndroidCaptureOwner? = null
+    private var recoveryActive = false
+
+    val isCaptureActive: Boolean
+        get() = synchronized(lock) { startingOwner != null || activeOwner != null || finalizingOwner != null }
+    val isWidgetCaptureActive: Boolean
+        get() = synchronized(lock) {
+            startingOwner == AndroidCaptureOwner.WIDGET || activeOwner == AndroidCaptureOwner.WIDGET ||
+                finalizingOwner == AndroidCaptureOwner.WIDGET
+        }
+    fun isCaptureStarting(owner: AndroidCaptureOwner): Boolean = synchronized(lock) { startingOwner == owner }
+
+    fun tryBeginCaptureStart(owner: AndroidCaptureOwner): Boolean = synchronized(lock) {
+        if (startingOwner != null || activeOwner != null || finalizingOwner != null || recoveryActive) false
+        else {
+            startingOwner = owner
+            true
+        }
+    }
+
+    fun captureStarted(owner: AndroidCaptureOwner) {
+        synchronized(lock) {
+            if (startingOwner == owner) {
+                startingOwner = null
+                activeOwner = owner
+            }
+        }
+    }
+
+    fun captureStartFailed(owner: AndroidCaptureOwner) {
+        synchronized(lock) { if (startingOwner == owner) startingOwner = null }
+    }
+
+    fun beginFinalization(owner: AndroidCaptureOwner): Boolean = synchronized(lock) {
+        if (activeOwner != owner) false
+        else {
+            activeOwner = null
+            finalizingOwner = owner
+            true
+        }
+    }
+
+    fun finalizationFinished(owner: AndroidCaptureOwner) {
+        synchronized(lock) { if (finalizingOwner == owner) finalizingOwner = null }
+    }
+
+    fun captureEnded(owner: AndroidCaptureOwner) {
+        synchronized(lock) {
+            if (startingOwner == owner) startingOwner = null
+            if (activeOwner == owner) activeOwner = null
+            if (finalizingOwner == owner) finalizingOwner = null
+        }
+    }
+
+    fun beginAudioRecovery(): Boolean = synchronized(lock) {
+        if (startingOwner != null || activeOwner != null || finalizingOwner != null || recoveryActive) false
+        else {
+            recoveryActive = true
+            true
+        }
+    }
+
+    fun endAudioRecovery() {
+        synchronized(lock) { recoveryActive = false }
+    }
+}
+
 internal class WidgetVoiceCaptureService : Service() {
     private val recording = AtomicBoolean(false)
     private val fileLock = Any()
@@ -33,7 +106,6 @@ internal class WidgetVoiceCaptureService : Service() {
     private var retainedFile: File? = null
     private var captureThread: Thread? = null
     private var bytesWritten = 0L
-    private var startInProgress = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -48,13 +120,17 @@ internal class WidgetVoiceCaptureService : Service() {
 
     override fun onDestroy() {
         if (recording.get()) finishCapture()
-        if (!isFinalizing) recordingStartedAtElapsed = null
+        if (!isFinalizing && recordingStartedAtElapsed == null) captureRecoveryGate.captureStartFailed(AndroidCaptureOwner.WIDGET)
         super.onDestroy()
     }
 
     private fun startCapture(startId: Int) {
-        if (recording.get() || startInProgress || isFinalizing) return
-        startInProgress = true
+        if (!captureRecoveryGate.tryBeginCaptureStart(AndroidCaptureOwner.WIDGET)) {
+            QuickCaptureWidgetProvider.showError(this, "Voice capture is busy. Try again.")
+            stopSelf(startId)
+            return
+        }
+        lastFinalizationSucceeded = null
         try {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 throw SecurityException("Microphone permission is not granted")
@@ -102,7 +178,8 @@ internal class WidgetVoiceCaptureService : Service() {
 
             bytesWritten = 0
             recording.set(true)
-            recordingStartedAtElapsed = SystemClock.elapsedRealtime()
+            captureRecoveryGate.captureStarted(AndroidCaptureOwner.WIDGET)
+            synchronized(captureStateLock) { recordingStartedAtElapsed = SystemClock.elapsedRealtime() }
             QuickCaptureWidgetProvider.clearFeedback(this)
             QuickCaptureWidgetProvider.refresh(this)
             captureThread = Thread({ captureAudio(recorder, wav) }, "WidgetVoiceCapture").apply { start() }
@@ -113,7 +190,7 @@ internal class WidgetVoiceCaptureService : Service() {
             stopForegroundCompat()
             stopSelf(startId)
         } finally {
-            startInProgress = false
+            if (!recording.get()) captureRecoveryGate.captureStartFailed(AndroidCaptureOwner.WIDGET)
         }
     }
 
@@ -156,14 +233,16 @@ internal class WidgetVoiceCaptureService : Service() {
     }
 
     private fun finishCapture(startId: Int = 0, partialWarning: String? = null) {
-        if (!recording.compareAndSet(true, false)) {
-            if (!startInProgress && !isFinalizing) {
+        val shouldFinalize = captureRecoveryGate.beginFinalization(AndroidCaptureOwner.WIDGET)
+        if (!shouldFinalize) {
+            if (!captureRecoveryGate.isCaptureStarting(AndroidCaptureOwner.WIDGET) && !isWidgetCaptureActive) {
                 stopForegroundCompat()
                 stopSelf(startId)
             }
             return
         }
-        isFinalizing = true
+        recording.set(false)
+        synchronized(captureStateLock) { isFinalizing = true }
         QuickCaptureWidgetProvider.refresh(this)
 
         runCatching { audioRecord?.stop() }
@@ -192,8 +271,10 @@ internal class WidgetVoiceCaptureService : Service() {
         audioRecord = null
         runCatching { recorder?.release() }
         captureThread = null
-        recordingStartedAtElapsed = null
+        synchronized(captureStateLock) { recordingStartedAtElapsed = null }
 
+        var audioSynced = false
+        var saved = false
         try {
             val part = retainedFile ?: throw IllegalStateException("Voice recording file is unavailable")
             val wav = output ?: throw IllegalStateException("Voice recording could not be finalized")
@@ -208,6 +289,9 @@ internal class WidgetVoiceCaptureService : Service() {
                 wav.fd.sync()
                 wav.close()
             }
+            audioSynced = true
+            saved = widgetCaptureWasSaved(bytesWritten, audioSynced)
+            lastFinalizationSucceeded = saved
             runCatching { BackgroundSynthesisWorker.enqueueReminders(this) }
                 .onFailure { Log.w(TAG, "Saved audio; automatic reminders will retry when the app opens", it) }
             try {
@@ -215,12 +299,15 @@ internal class WidgetVoiceCaptureService : Service() {
             } catch (error: Exception) {
                 Log.w(TAG, "Voice note saved; background processing will retry later", error)
             }
-            isFinalizing = false
+            synchronized(captureStateLock) { isFinalizing = false }
+            captureRecoveryGate.finalizationFinished(AndroidCaptureOwner.WIDGET)
             if (partialWarning == null) QuickCaptureWidgetProvider.showSaved(this)
             else QuickCaptureWidgetProvider.showError(this, "Partial voice note saved")
         } catch (error: Exception) {
             Log.e(TAG, "Could not finish widget voice capture", error)
-            isFinalizing = false
+            lastFinalizationSucceeded = false
+            synchronized(captureStateLock) { isFinalizing = false }
+            captureRecoveryGate.finalizationFinished(AndroidCaptureOwner.WIDGET)
             QuickCaptureWidgetProvider.showError(this, "Voice note needs attention")
             runCatching { output?.close() }
         } finally {
@@ -229,7 +316,7 @@ internal class WidgetVoiceCaptureService : Service() {
             bytesWritten = 0
             stopForegroundCompat()
             stopSelf(startId)
-            EventEmitter.notifyWidgetVoiceCaptureStopped()
+            EventEmitter.notifyWidgetVoiceCaptureStopped(saved)
         }
     }
 
@@ -287,8 +374,11 @@ internal class WidgetVoiceCaptureService : Service() {
 
     private fun releaseAfterStartFailure() {
         recording.set(false)
-        recordingStartedAtElapsed = null
-        isFinalizing = false
+        captureRecoveryGate.captureStartFailed(AndroidCaptureOwner.WIDGET)
+        synchronized(captureStateLock) {
+            recordingStartedAtElapsed = null
+            isFinalizing = false
+        }
         runCatching { audioRecord?.release() }
         audioRecord = null
         runCatching { output?.close() }
@@ -349,6 +439,16 @@ internal class WidgetVoiceCaptureService : Service() {
         private const val WAV_HEADER_BYTES = 44
         private const val MAX_WAV_DATA_BYTES = 0xffff_ffffL - 36L
         private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        private val captureStateLock = Any()
+        private val captureRecoveryGate = WidgetCaptureRecoveryGate()
+        val isCaptureActive: Boolean get() = captureRecoveryGate.isCaptureActive
+        val isWidgetCaptureActive: Boolean get() = captureRecoveryGate.isWidgetCaptureActive
+        fun tryBeginCaptureStart(owner: AndroidCaptureOwner): Boolean = captureRecoveryGate.tryBeginCaptureStart(owner)
+        fun captureStarted(owner: AndroidCaptureOwner) = captureRecoveryGate.captureStarted(owner)
+        fun captureStartFailed(owner: AndroidCaptureOwner) = captureRecoveryGate.captureStartFailed(owner)
+        fun captureEnded(owner: AndroidCaptureOwner) = captureRecoveryGate.captureEnded(owner)
+        fun beginAudioRecovery(): Boolean = captureRecoveryGate.beginAudioRecovery()
+        fun endAudioRecovery() = captureRecoveryGate.endAudioRecovery()
 
         @Volatile
         var recordingStartedAtElapsed: Long? = null
@@ -357,5 +457,12 @@ internal class WidgetVoiceCaptureService : Service() {
         @Volatile
         var isFinalizing: Boolean = false
             private set
+
+        @Volatile
+        var lastFinalizationSucceeded: Boolean? = null
+            private set
     }
 }
+
+internal fun widgetCaptureWasSaved(bytesWritten: Long, audioSynced: Boolean): Boolean =
+    bytesWritten > 0 && audioSynced

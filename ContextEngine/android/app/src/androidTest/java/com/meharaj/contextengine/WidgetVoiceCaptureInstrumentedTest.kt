@@ -53,6 +53,7 @@ class WidgetVoiceCaptureInstrumentedTest {
             assertTrue("The microphone service should enter recording state", waitUntil(15_000) {
                 WidgetVoiceCaptureService.recordingStartedAtElapsed != null
             })
+            assertFalse("Recovery must not inspect a WAV while the widget is writing it", WidgetVoiceCaptureService.beginAudioRecovery())
             val activeAudio = audioDirectory.listFiles().orEmpty().firstOrNull { file ->
                 file.name !in existingNames && file.name.endsWith(".wav")
             }
@@ -70,6 +71,7 @@ class WidgetVoiceCaptureInstrumentedTest {
             assertTrue("The microphone service should finish after Stop", waitUntil(15_000) {
                 WidgetVoiceCaptureService.recordingStartedAtElapsed == null && !WidgetVoiceCaptureService.isFinalizing
             })
+            assertTrue("Stop should report a durable WAV only after PCM is synced", WidgetVoiceCaptureService.lastFinalizationSucceeded == true)
 
             val audio = audioDirectory.listFiles().orEmpty().firstOrNull { file ->
                 file.name !in existingNames && file.name.endsWith(".wav")

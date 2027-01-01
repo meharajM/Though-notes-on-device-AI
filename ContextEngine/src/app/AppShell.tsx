@@ -10,6 +10,7 @@ import { BottomNav } from '../shared/components/BottomNav';
 import { colors } from '../shared/design/colors';
 import { spacing } from '../shared/design/spacing';
 import { CaptureComposerContainer } from '../features/capture/CaptureComposerContainer';
+import { selectCanRecord } from '../features/capture/captureSelectors';
 import { RecordingIndicator } from '../features/capture/RecordingIndicator';
 import { ImportScreen } from '../features/import/ImportScreen';
 import { ReflectionsScreen } from '../features/reflections/ReflectionsScreen';
@@ -202,13 +203,13 @@ export function AppShell({
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const showSubscription = Keyboard.addListener(showEvent, event => {
       setKeyboardHeight(event.endCoordinates.height);
-      if (Platform.OS !== 'ios') setKeyboardVisible(true);
+      setKeyboardVisible(true);
     });
-    const didShowSubscription = Platform.OS === 'ios'
-      ? Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true))
-      : null;
     const willHideSubscription = Platform.OS === 'ios'
-      ? Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0))
+      ? Keyboard.addListener('keyboardWillHide', () => {
+        setKeyboardHeight(0);
+        setKeyboardVisible(false);
+      })
       : null;
     const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
       setKeyboardHeight(0);
@@ -217,7 +218,6 @@ export function AppShell({
 
     return () => {
       showSubscription.remove();
-      didShowSubscription?.remove();
       willHideSubscription?.remove();
       hideSubscription.remove();
     };
@@ -236,8 +236,12 @@ export function AppShell({
               ? `Organizing ${queueSize} note${queueSize === 1 ? '' : 's'}`
               : `Waiting to organize ${queueSize} note${queueSize === 1 ? '' : 's'}`
             : status || bootMessage;
-  const canRecord = RELEASE_CAPABILITIES.voiceCapture && pushToRecordEnabled && audioReadiness.transcriptionReady;
   const voiceSetup = getVoiceSetupState(audioReadiness, whisperModelError, whisperModelDownloading, Platform.OS);
+  const canRecord = selectCanRecord({
+    pushToRecordEnabled,
+    audioReadiness,
+    allowLazyInitialization: Platform.OS === 'ios' && !firstRunTutorialVisible && !whisperModelDownloading,
+  });
   const selectedThread = useMemo(
     () => recentThreads.find(thread => thread.id === selectedThreadId) ?? null,
     [recentThreads, selectedThreadId],
@@ -292,6 +296,7 @@ export function AppShell({
 
   const handleKeyboardDone = () => {
     Keyboard.dismiss();
+    if (Platform.OS === 'ios') NativeModules.EventEmitter?.dismissKeyboard?.();
   };
 
   const handleDismissDeviceReadinessNotice = () => {
@@ -382,7 +387,7 @@ export function AppShell({
     }
 
     if (editorState.mode === 'queue') {
-      const updated = updateQueuedThought(editorState.queueJobId, {
+      const updated = await updateQueuedThought(editorState.queueJobId, {
         transcript: editorState.value,
         selectedTopic: editorState.topic.trim() ? editorState.topic.trim() : null,
       });
@@ -797,7 +802,7 @@ export function AppShell({
               paddingBottom:
                 route === 'reflections'
                   ? keyboardHeight > 0 ? keyboardHeight + spacing.xl : spacing.xl
-                  : insets.bottom + 90,
+                  : insets.bottom + (route === 'import' ? 160 : 90),
             },
           ]}
           keyboardShouldPersistTaps="handled">

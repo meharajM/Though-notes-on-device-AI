@@ -17,7 +17,10 @@ describe('SynthesisEngine', () => {
       expect(prompt).toContain('T1: Work');
       expect(prompt).toContain('Latest report.');
       expect(prompt).toContain('T2: Home');
+      expect(prompt).toContain('never force one candidate');
+      expect(prompt).toContain('else NEW');
       expect(prompt).toContain('needsClarification');
+      expect(prompt).not.toMatch(/\{\s*"topic"/);
       expect(utf8Length(prompt)).toBeLessThan(640);
     });
 

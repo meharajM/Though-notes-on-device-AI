@@ -6,6 +6,7 @@ Android runtime source root.
 
 - `AndroidManifest.xml`: app permissions, optional microphone hardware declaration, Bluetooth headset routing access, backup boundary, activity, microphone foreground service for active user-started recording, WorkManager `dataSync` foreground service for model downloads and explicit capture processing, and Write/Record home-screen widget registration. Legacy external-storage permissions from dependencies are removed during manifest merge.
 - `LiteRtModule.getDeviceReadiness()` reports total/available RAM, Android low-memory and thermal state, API/OS version, and emulator detection for first-run guidance and synthesis queue gating.
+- Android synthesis parser failures expose only bounded response categories; captured note and generated response text stay out of diagnostics.
 - `java`: Kotlin `MainActivity`, `MainApplication`, the WorkManager synthesis worker/session, and native modules.
 - `assets`: bundled model/native assets.
 - `res`: Android resources.

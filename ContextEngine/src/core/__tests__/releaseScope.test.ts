@@ -16,6 +16,15 @@ const mockHeadset = jest.fn();
 const mockRecoverInterruptedRecordings = jest.fn();
 
 jest.mock('../../modules/AudioEngine/AudioEngineImpl', () => ({
+  audioEngine: {
+    initializeModels: mockInitializeModels,
+    recoverInterruptedRecordings: mockRecoverInterruptedRecordings,
+    startRecording: mockStartRecording,
+    stopRecording: mockStopRecording,
+    transcribeFile: mockTranscribeFile,
+    startWakeWordDetection: mockWakeWord,
+    stopWakeWordDetection: mockWakeWord,
+  },
   AudioEngineImpl: jest.fn().mockImplementation(() => ({
     initializeModels: mockInitializeModels,
     recoverInterruptedRecordings: mockRecoverInterruptedRecordings,
@@ -38,6 +47,8 @@ jest.mock('../../modules/SynthesisEngine/SynthesisService', () => ({
   SynthesisService: {
     configure: jest.fn(),
     initialize: jest.fn(async () => ({ available: true })),
+    beginAudioCapture: jest.fn(async () => undefined),
+    endAudioCapture: jest.fn(),
     getLiteRtReadiness: jest.fn(() => ({ available: true })),
   },
 }));
@@ -70,6 +81,8 @@ describe('platform release runtime boundary', () => {
   });
 
   it('initializes available voice support when eager audio is requested', async () => {
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     // The mocked ready runtime needs a matching installed-model fixture.
     const models = jest.spyOn(ModelManager, 'resolveModelViews').mockResolvedValue(
       ModelManager.getSynthesisModels().map(model => ({ ...model, installed: true, verified: true })),
@@ -84,11 +97,15 @@ describe('platform release runtime boundary', () => {
       osVersion: '16',
       apiLevel: 36,
     });
-    await useAppStore.getState().initializeEngine({ eagerAudio: true, eagerSynthesis: true });
-    expect(mockInitializeModels).toHaveBeenCalledTimes(ACTUAL_CAPABILITIES.voiceCapture ? 1 : 0);
-    expect(mockPermission).not.toHaveBeenCalled();
-    expect(useAppStore.getState().status).toBe(ACTUAL_CAPABILITIES.voiceCapture ? 'Audio Unavailable' : 'Ready for local capture');
-    models.mockRestore();
+    try {
+      await useAppStore.getState().initializeEngine({ eagerAudio: true, eagerSynthesis: true });
+      expect(mockInitializeModels).toHaveBeenCalledTimes(ACTUAL_CAPABILITIES.voiceCapture ? 1 : 0);
+      expect(mockPermission).not.toHaveBeenCalled();
+      expect(useAppStore.getState().status).toBe(ACTUAL_CAPABILITIES.voiceCapture ? 'Audio Unavailable' : 'Ready for local capture');
+    } finally {
+      models.mockRestore();
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+    }
   });
 
   it('keeps wake-word opt-in independent from the headset opt-in', async () => {

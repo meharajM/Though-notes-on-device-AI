@@ -91,13 +91,36 @@ describe('audio capture store gating', () => {
     jest.useRealTimers();
   });
 
-  it('blocks record capture when transcription is unavailable', async () => {
-    await useAppStore.getState().startCapture();
+  it('blocks Android capture when transcription is unavailable', async () => {
+    const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS');
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    try {
+      await useAppStore.getState().startCapture();
 
-    expect(useAppStore.getState().recordingState).toBe('idle');
-    expect(useAppStore.getState().isRecording).toBe(false);
-    expect(useAppStore.getState().status).toBe('Recording unavailable');
-    expect(startRecordingSpy).not.toHaveBeenCalled();
+      expect(useAppStore.getState().recordingState).toBe('idle');
+      expect(useAppStore.getState().isRecording).toBe(false);
+      expect(useAppStore.getState().status).toBe('Recording unavailable');
+      expect(startRecordingSpy).not.toHaveBeenCalled();
+    } finally {
+      if (originalOS) Object.defineProperty(Platform, 'OS', originalOS);
+    }
+  });
+
+  it('starts iOS recording with Whisper unavailable and retains it for later transcription', async () => {
+    const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS');
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    try {
+      await useAppStore.getState().startCapture();
+
+      expect(initializeModelsSpy).not.toHaveBeenCalled();
+      expect(startRecordingSpy).toHaveBeenCalledTimes(1);
+      expect(useAppStore.getState().recordingState).toBe('recording');
+
+      await useAppStore.getState().stopCapture();
+      expect(stopRecordingSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      if (originalOS) Object.defineProperty(Platform, 'OS', originalOS);
+    }
   });
 
   it('retries bundled voice model initialization on iOS', async () => {
@@ -355,6 +378,29 @@ describe('audio capture store gating', () => {
     }));
     expect(useAppStore.getState().recordingState).toBe('error');
     expect(useAppStore.getState().status).toBe('Temporary audio saved in Inbox; durable storage failed');
+  });
+
+  it('reports timed-out transcription while preserving durable audio in Inbox', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true },
+    });
+    stopRecordingSpy.mockResolvedValueOnce({
+      text: '',
+      error: 'Transcription timed out',
+      audioFilePath: '/mock/path/retained-audio/contextengine-retained-timeout.wav',
+    });
+
+    await useAppStore.getState().startCapture();
+    await useAppStore.getState().stopCapture();
+
+    expect(ContextManager.appendThought).toHaveBeenCalledWith('Inbox', 'Voice capture retained', expect.objectContaining({
+      sourceKind: 'voice',
+      sourceMetadata: expect.objectContaining({
+        audioFilePath: '/mock/path/retained-audio/contextengine-retained-timeout.wav',
+      }),
+    }));
+    expect(useAppStore.getState().recordingState).toBe('error');
+    expect(useAppStore.getState().status).toBe('Transcription timed out. Audio retained in Inbox. Open the note to retry.');
   });
 
   it('saves an unrecognized recording in Inbox so the audio is not lost', async () => {

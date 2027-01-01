@@ -1,0 +1,140 @@
+{
+  "apply-release-metadata.js": {
+    "mtime": 1792924951.0349395,
+    "seen": 1797333053.9589372,
+    "ast_hash": "6b0466d537af98f9fe14635853553f3d",
+    "semantic_hash": "6b0466d537af98f9fe14635853553f3d"
+  },
+  "build-ios-release.sh": {
+    "mtime": 1798455692.6657026,
+    "seen": 1798455730.788692,
+    "ast_hash": "a7a870ad9518994e4dd1479aa96f0ceb",
+    "semantic_hash": "a7a870ad9518994e4dd1479aa96f0ceb"
+  },
+  "check-android-16k.js": {
+    "mtime": 1793216930.1769443,
+    "seen": 1797333053.958941,
+    "ast_hash": "703df84f26ecab94a57a19242de7e78a",
+    "semantic_hash": "703df84f26ecab94a57a19242de7e78a"
+  },
+  "ensure-ios-store-simulator.js": {
+    "mtime": 1784352983.2940376,
+    "seen": 1797333053.958942,
+    "ast_hash": "61f35a4a19fc6c27ea550d090df30642",
+    "semantic_hash": "61f35a4a19fc6c27ea550d090df30642"
+  },
+  "fix-whisper-rn-codegen.js": {
+    "mtime": 1782479455.4486568,
+    "seen": 1797333053.958943,
+    "ast_hash": "de43aac1c322e4845fbf80b58e016c5f",
+    "semantic_hash": "de43aac1c322e4845fbf80b58e016c5f"
+  },
+  "import-apple-distribution.sh": {
+    "mtime": 1784361827.9751236,
+    "seen": 1797333053.958944,
+    "ast_hash": "03255d08c8f53e878e22e15fcc196c7b",
+    "semantic_hash": "03255d08c8f53e878e22e15fcc196c7b"
+  },
+  "patch-rn-audio-pcm-stream.js": {
+    "mtime": 1797081958.120049,
+    "seen": 1797333053.958945,
+    "ast_hash": "1e6fce3239acac26f2b0e521dbb783a4",
+    "semantic_hash": "1e6fce3239acac26f2b0e521dbb783a4"
+  },
+  "patch-rn-wav-writer.js": {
+    "mtime": 1792924951.0357337,
+    "seen": 1797333053.958946,
+    "ast_hash": "77c148098077d962d7fb23dc3083977c",
+    "semantic_hash": "77c148098077d962d7fb23dc3083977c"
+  },
+  "patch-rnfs-android-download-timeouts.js": {
+    "mtime": 1792924951.0359352,
+    "seen": 1797333053.9589472,
+    "ast_hash": "665cd742933cee3f328692b605d97702",
+    "semantic_hash": "665cd742933cee3f328692b605d97702"
+  },
+  "patch-rnfs-android-durability.js": {
+    "mtime": 1793446876.3039804,
+    "seen": 1797333053.9589481,
+    "ast_hash": "008d929cb6f88da0f64bb92575b6b07e",
+    "semantic_hash": "008d929cb6f88da0f64bb92575b6b07e"
+  },
+  "prepare-wake-word-model.sh": {
+    "mtime": 1797088938.386596,
+    "seen": 1797333053.958949,
+    "ast_hash": "d3137e567d0b9c316ecb8322fcee0301",
+    "semantic_hash": "d3137e567d0b9c316ecb8322fcee0301"
+  },
+  "real-device-qa.js": {
+    "mtime": 1792924951.036209,
+    "seen": 1797333053.9589498,
+    "ast_hash": "0925fbee1ff9d3b02947a6bb57aff243",
+    "semantic_hash": "0925fbee1ff9d3b02947a6bb57aff243"
+  },
+  "recognize-screenshot-text.swift": {
+    "mtime": 1792924951.036603,
+    "seen": 1797333053.958951,
+    "ast_hash": "56c7c5223e3e357cd5284ff29138f408",
+    "semantic_hash": "56c7c5223e3e357cd5284ff29138f408"
+  },
+  "release-artifact-checks.js": {
+    "mtime": 1794113493.4586177,
+    "seen": 1797333053.958952,
+    "ast_hash": "468658101c7cd682a9e0e2d81909d50c",
+    "semantic_hash": "468658101c7cd682a9e0e2d81909d50c"
+  },
+  "release-gates.selfcheck.js": {
+    "mtime": 1798647059.6784267,
+    "seen": 1798647467.459977,
+    "ast_hash": "b573d77a15c4878270c1de7ba845c3ab",
+    "semantic_hash": "b573d77a15c4878270c1de7ba845c3ab"
+  },
+  "release-preflight.js": {
+    "mtime": 1798804644.905921,
+    "seen": 1798806107.26564,
+    "ast_hash": "1b56ad8cd64e58b59a33efb919bd09a1",
+    "semantic_hash": "1b56ad8cd64e58b59a33efb919bd09a1"
+  },
+  "release-provenance.js": {
+    "mtime": 1798647059.6780043,
+    "seen": 1798647467.45998,
+    "ast_hash": "5270f1d6a208eb690280dbaa883c4ba4",
+    "semantic_hash": "5270f1d6a208eb690280dbaa883c4ba4"
+  },
+  "strip-unused-rnfs-disk-api.js": {
+    "mtime": 1784352348.3528008,
+    "seen": 1797333053.958956,
+    "ast_hash": "6fd62151a5c7fa005e0024c1b46cc29f",
+    "semantic_hash": "6fd62151a5c7fa005e0024c1b46cc29f"
+  },
+  "update-status.js": {
+    "mtime": 1781095379.9831033,
+    "seen": 1797333053.958957,
+    "ast_hash": "59cfcbb49d5ab89c9e75070a17ff4c41",
+    "semantic_hash": "59cfcbb49d5ab89c9e75070a17ff4c41"
+  },
+  "validate-current-phase.js": {
+    "mtime": 1780334526.671747,
+    "seen": 1797333053.9589581,
+    "ast_hash": "22dce0ff758b0e96a8340136e259bc5b",
+    "semantic_hash": "22dce0ff758b0e96a8340136e259bc5b"
+  },
+  "with-release-env.sh": {
+    "mtime": 1784361827.9750235,
+    "seen": 1797333053.958959,
+    "ast_hash": "49894ffe169cff075a3d2cbd4f903b20",
+    "semantic_hash": "49894ffe169cff075a3d2cbd4f903b20"
+  },
+  "info.md": {
+    "mtime": 1797081958.1197834,
+    "seen": 1797333053.95896,
+    "ast_hash": "4e98ca028f744758b907ea023efdb7ce",
+    "semantic_hash": "4e98ca028f744758b907ea023efdb7ce"
+  },
+  "wake-word/keywords.txt": {
+    "mtime": 1797088938.386832,
+    "seen": 1797333053.958961,
+    "ast_hash": "ec53fc46b93b90ff56310af24f78aedd",
+    "semantic_hash": "ec53fc46b93b90ff56310af24f78aedd"
+  }
+}

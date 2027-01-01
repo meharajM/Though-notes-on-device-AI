@@ -39,16 +39,17 @@ export function CaptureComposerContainer({
   const startCapture = useAppStore(state => state.startCapture);
   const stopCapture = useAppStore(state => state.stopCapture);
 
-  const canRecord = selectCanRecord({
-    pushToRecordEnabled,
-    audioReadiness,
-  });
   const voiceSetup = getVoiceSetupState(
     audioReadiness,
     voiceSetupError === undefined ? whisperModelError : voiceSetupError,
     voiceSetupLoading ?? whisperModelDownloading,
     Platform.OS,
   );
+  const canRecord = selectCanRecord({
+    pushToRecordEnabled,
+    audioReadiness,
+    allowLazyInitialization: Platform.OS === 'ios' && !tutorialVisible && !whisperModelDownloading,
+  });
   const voiceSetupStatus = tutorialVisible || !RELEASE_CAPABILITIES.voiceCapture || audioReadiness.transcriptionReady
     ? null
     : voiceSetup.loading

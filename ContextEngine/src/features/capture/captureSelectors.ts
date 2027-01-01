@@ -5,11 +5,14 @@ import type { AudioReadiness } from '../../modules/AudioEngine';
 export function selectCanRecord({
   pushToRecordEnabled,
   audioReadiness,
+  allowLazyInitialization = false,
 }: {
   pushToRecordEnabled: boolean;
   audioReadiness: AudioReadiness;
+  allowLazyInitialization?: boolean;
 }) {
-  return RELEASE_CAPABILITIES.voiceCapture && pushToRecordEnabled && audioReadiness.transcriptionReady;
+  return RELEASE_CAPABILITIES.voiceCapture && pushToRecordEnabled &&
+    (audioReadiness.transcriptionReady || allowLazyInitialization);
 }
 
 export function selectVoiceLabel({

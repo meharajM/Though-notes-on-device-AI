@@ -1,6 +1,8 @@
-import { NativeModules } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 
+import { audioEngine } from '../../AudioEngine/AudioEngineImpl';
+import { getDefaultSynthesisModel, toLiteRtModelConfig } from '../models';
 import { SynthesisService } from '../SynthesisService';
 import { MAX_PROMPT_BYTES, utf8Length } from '../index';
 
@@ -9,6 +11,7 @@ const infer = native.synthesize as jest.Mock;
 const summary = (text = 'Buy replacement filters.') => ({ topic: 'Water Filters', refinedText: text, tags: ['task'] });
 const route = (topic: string) => ({ topic, refinedText: '-', tags: [] });
 const raw = (text: string) => ({ topic: 'Inbox', refinedText: text, tags: ['fallback'], source: 'raw-fallback' });
+const rawRoute = () => ({ ...raw('route response unavailable'), fallbackReason: 'missing_json_object' });
 const enable = () => {
   (native.isAvailable as jest.Mock).mockResolvedValue(true);
   (RNFS.exists as jest.Mock).mockResolvedValue(true);
@@ -71,6 +74,18 @@ describe('SynthesisService', () => {
     expect(SynthesisService.getLiteRtReadiness()).toMatchObject({ available: false, missingModels: expect.any(Array) });
   });
 
+  it('reports the rejected inference stage and response category without claiming a native crash', async () => {
+    enable();
+    infer.mockResolvedValue({ ...raw('buy filters'), fallbackReason: 'missing_json_object' });
+
+    await expect(SynthesisService.synthesize('buy filters', [])).resolves.toEqual(raw('buy filters'));
+    expect(SynthesisService.getLiteRtReadiness()).toMatchObject({
+      available: false,
+      detail: expect.stringContaining('LiteRT summary response rejected: missing_json_object'),
+      nativeState: { crashRisk: false, code: 'LITERT_INVALID_RESPONSE' },
+    });
+  });
+
   it('can load the bundled fallback and returns original plus a separate AI summary', async () => {
     enable();
     (RNFS.exists as jest.Mock).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
@@ -81,6 +96,53 @@ describe('SynthesisService', () => {
     });
     expect(native.loadModel).toHaveBeenCalledWith(expect.objectContaining({ modelPath: expect.stringContaining('test_lm.litertlm'), maxTokens: 1024 }));
     expect(infer).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases Whisper before Gemma and waits for active audio capture', async () => {
+    const previousPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const releaseWhisper = jest.spyOn(audioEngine, 'releaseTranscriptionModel').mockResolvedValue(undefined);
+    enable();
+    infer.mockResolvedValue(summary());
+
+    try {
+      await SynthesisService.beginAudioCapture();
+      const pending = SynthesisService.synthesize('buy filters', []);
+      await Promise.resolve();
+      expect(native.loadModel).not.toHaveBeenCalled();
+
+      SynthesisService.endAudioCapture();
+      await expect(pending).resolves.toMatchObject({ source: 'litert' });
+      expect(releaseWhisper).toHaveBeenCalled();
+      expect(releaseWhisper.mock.invocationCallOrder[0]).toBeLessThan(native.loadModel.mock.invocationCallOrder[0]);
+    } finally {
+      SynthesisService.endAudioCapture();
+      releaseWhisper.mockRestore();
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: previousPlatform });
+    }
+  });
+
+  it('keeps enough iOS model context for bounded synthesis', async () => {
+    const previousPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    (native.isAvailable as jest.Mock).mockResolvedValue(true);
+    infer.mockResolvedValue(summary());
+    const cacheDir = toLiteRtModelConfig(getDefaultSynthesisModel()).cacheDir;
+    (RNFS.exists as jest.Mock).mockImplementation(async (path: string) => path !== cacheDir);
+    (RNFS.mkdir as jest.Mock).mockResolvedValue(undefined);
+
+    try {
+      SynthesisService.configure({ modelConfig: toLiteRtModelConfig(getDefaultSynthesisModel()) });
+      await expect(SynthesisService.synthesize('buy replacement filters tomorrow', [])).resolves.toMatchObject({
+        source: 'litert',
+        refinedText: 'buy replacement filters tomorrow',
+      });
+      expect(native.loadModel).toHaveBeenCalledWith(expect.objectContaining({ maxTokens: 1024 }));
+      expect(RNFS.mkdir).toHaveBeenCalledWith(cacheDir);
+      expect((RNFS.mkdir as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(native.loadModel.mock.invocationCallOrder[0]);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: previousPlatform });
+    }
   });
 
   it('uses only the selected topic and its latest context in one short call', async () => {
@@ -115,6 +177,8 @@ describe('SynthesisService', () => {
     ]);
     expect(thought).toMatchObject({ topic: 'Errands', refinedText: 'buy filters tomorrow', summary: 'Buy replacement filters.' });
     expect(infer).toHaveBeenCalledTimes(2);
+    expect(infer.mock.calls[0][0].task).toBe('summary');
+    expect(infer.mock.calls[1][0].task).toBe('route');
     expect(infer.mock.calls[1][0].prompt).toContain('T2: Errands | Buy groceries.');
   });
 
@@ -127,10 +191,68 @@ describe('SynthesisService', () => {
       'Coordinate the garden volunteers.',
       ['Community Garden'],
       null,
-      [{ topic: 'Community Garden', content: 'Prepare the garden for volunteers.' }],
+      [{ topic: 'Community Garden', content: 'Prepare the garden for volunteer workday.' }],
     );
 
     expect(thought).toMatchObject({ topic: 'Community Garden', source: 'litert' });
+  });
+
+  it('does not force a new device setup topic into an unrelated Nutrition topic', async () => {
+    enable();
+    infer.mockResolvedValueOnce({
+      topic: 'Device Setup',
+      refinedText: 'Save during model setup and organize after download.',
+      tags: [],
+    }).mockResolvedValueOnce(route('T1'));
+
+    const thought = await SynthesisService.synthesize(
+      'Save during model setup and organize after download.',
+      ['Nutrition'],
+      null,
+      [{ topic: 'Nutrition', content: 'Buy oat milk after work. Return a library book.' }],
+    );
+
+    expect(thought).toMatchObject({ topic: 'Device Setup', source: 'litert' });
+  });
+
+  it('keeps the summary topic when route output falls back', async () => {
+    enable();
+    infer.mockResolvedValueOnce({
+      topic: 'Astronomy',
+      refinedText: 'Track pulsar timing and calibration windows for observations.',
+      tags: [],
+    }).mockResolvedValueOnce(rawRoute());
+
+    await expect(SynthesisService.synthesize(
+      'Track pulsar timing and calibration windows for observations.',
+      ['Nutrition'],
+      null,
+      [{ topic: 'Nutrition', content: 'Buy oat milk after work. Return a library book.' }],
+    )).resolves.toMatchObject({
+      topic: 'Astronomy',
+      summary: 'Track pulsar timing and calibration windows for observations.',
+      source: 'litert',
+    });
+  });
+
+  it('keeps an exact existing summary topic when route output falls back', async () => {
+    enable();
+    infer.mockResolvedValueOnce(summary()).mockResolvedValueOnce(rawRoute());
+
+    await expect(SynthesisService.synthesize(
+      'Buy replacement filters tomorrow.',
+      ['Water Filters'],
+      null,
+      [{ topic: 'Water Filters', content: 'Replace the water filter.' }],
+    )).resolves.toMatchObject({ topic: 'Water Filters', source: 'litert' });
+  });
+
+  it('keeps raw Inbox fallback when a summary response has no JSON object', async () => {
+    enable();
+    infer.mockResolvedValueOnce(rawRoute());
+
+    await expect(SynthesisService.synthesize('Track pulsar timing.', [])).resolves.toEqual(raw('Track pulsar timing.'));
+    expect(infer).toHaveBeenCalledTimes(1);
   });
 
   it('covers every long-input byte before reducing summaries and retains the entire original', async () => {
@@ -184,7 +306,7 @@ describe('SynthesisService', () => {
       return route(index >= 0 ? `T${index + 1}` : 'NEW');
     });
     const thought = await SynthesisService.synthesize('Plan the next milestone.', topics, null,
-      topics.map(topic => ({ topic, content: `Persisted ${topic}` })));
+      topics.map(topic => ({ topic, content: topic === 'Topic 26' ? 'Plan next milestone details.' : `Persisted ${topic}` })));
     const routeCalls = infer.mock.calls.map(([call]) => call).filter(call => call.existingTopics.length);
     expect(new Set(routeCalls.flatMap(call => call.existingTopics))).toEqual(new Set(topics));
     routeCalls.forEach(call => expect(utf8Length(call.prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES));
@@ -245,7 +367,8 @@ describe('SynthesisService', () => {
     enable();
     const topics = Array.from({ length: 50 }, (_, index) => `Topic ${index}`);
     infer.mockImplementation(async input => input.existingTopics.length ? route('T1') : summary());
-    expect((await SynthesisService.synthesize('buy filters', topics)).topic).toBe('Topic 0');
+    expect((await SynthesisService.synthesize('buy filters', topics, null,
+      topics.map(topic => ({ topic, content: 'Buy replacement water filters.' })))).topic).toBe('Topic 0');
     const calls = infer.mock.calls.slice(1);
     expect(calls.length).toBeGreaterThan(1);
     expect(calls.every(([call]) => call.existingTopics[0] === 'Topic 0')).toBe(true);
@@ -263,6 +386,7 @@ describe('SynthesisService', () => {
     expect(thought).toMatchObject({ topic: 'Inbox', refinedText: 'send update', clarification: {
       question: 'Which project?', options: topics.slice(0, 3).map(topic => ({ topic })),
     } });
+    expect(infer.mock.calls[1][0].prompt).toContain('Suggested topic: Water Filters');
     expect(new Set(infer.mock.calls.flatMap(([call]) => call.existingTopics))).toEqual(new Set(topics));
   });
 
@@ -333,7 +457,8 @@ describe('SynthesisService', () => {
       SynthesisService.configure({ liteRtEnabled: false });
       return summary();
     }).mockResolvedValueOnce(route('T1'));
-    await expect(SynthesisService.synthesize('buy filters', ['Home'])).resolves.toMatchObject({ topic: 'Home', source: 'litert' });
+    await expect(SynthesisService.synthesize('buy filters', ['Home'], null,
+      [{ topic: 'Home', content: 'Buy replacement water filters.' }])).resolves.toMatchObject({ topic: 'Home', source: 'litert' });
     expect(infer).toHaveBeenCalledTimes(2);
     expect(SynthesisService.getLiteRtReadiness()).toBeNull();
     await expect(SynthesisService.synthesize('next capture', [])).resolves.toEqual(raw('next capture'));
@@ -360,7 +485,9 @@ describe('SynthesisService', () => {
       ...route('T1'), needsClarification: false,
       clarification: { question: 'Which?', options: [{ topic: 'T1' }, { topic: 'T2' }] },
     });
-    await expect(SynthesisService.synthesize('buy filters', ['Work', 'Home'])).resolves.toMatchObject({ topic: 'Work', source: 'litert' });
+    await expect(SynthesisService.synthesize('buy filters', ['Work', 'Home'], null,
+      [{ topic: 'Work', content: 'Buy replacement filters.' }, { topic: 'Home', content: 'Repair kitchen.' }]))
+      .resolves.toMatchObject({ topic: 'Work', source: 'litert' });
   });
 
   it('accepts a reasonable summary over the requested target', async () => {

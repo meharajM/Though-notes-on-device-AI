@@ -500,10 +500,8 @@ describe('Thought Notes E2E', () => {
     await tapImportControl('import_analyze_button');
     await waitFor(element(by.id('import_submit_button'))).toExist().withTimeout(30000);
     await dismissKeyboard();
-    await waitFor(element(by.id('import_submit_button')))
-      .toBeVisible()
-      .whileElement(by.id('context_scroll'))
-      .scroll(350, 'down', 0.5, 0.25);
+    await element(by.id('context_scroll')).scrollTo('bottom');
+    await waitFor(element(by.id('import_submit_button'))).toBeVisible().withTimeout(5000);
     await tapImportControl('import_submit_button');
 
     await waitForPersistedContextEntry(textImport.split('\n')[0]);
@@ -514,8 +512,6 @@ describe('Thought Notes E2E', () => {
     assert.match(imported.content, /\| Second line stays attached\./);
     assert.match(imported.content, /\| - \[2020-01-01\] literal text/);
     assert.match(imported.content, /\| Note id: body text/);
-
-    await expect(element(by.id('import_source_voice_button'))).not.toExist();
 
   });
 
@@ -622,7 +618,7 @@ describe('Thought Notes E2E', () => {
     assert.equal(recoveredAudio.readUInt32LE(40), recoveredAudio.length - 44);
   }, 180000);
 
-  const liveModelTest = process.env.CONTEXTENGINE_MODEL_PATH ? it : it.skip;
+  const liveModelTest = process.env.CONTEXTENGINE_MODEL_PATH && device.getPlatform() === 'android' ? it : it.skip;
   liveModelTest('synthesizes a typed note with the real model and files it outside Inbox', async () => {
     const modelPath = path.resolve(process.env.CONTEXTENGINE_MODEL_PATH);
     assert.equal(fs.statSync(modelPath).size, 584417280, 'Use the complete recommended Gemma3 model');

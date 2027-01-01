@@ -23,7 +23,7 @@ The current text release exposes pasted and externally shared text. Voice picker
 
 Draft/source/topic/preview state remains mounted across ordinary route changes. The active-route prop hides topic modals off-route. Every source/text/topic edit invalidates the preview revision; delayed analysis cannot restore obsolete merge approval or save text. A synchronous busy guard prevents duplicate analysis/import submissions, and save completion preserves a newer draft. No process-restart draft persistence is provided.
 
-Shared text stays in the platform outbox until the note is saved. The share id is the note id, so retrying after a failed acknowledgement cannot create a second note or replace the saved draft; an existing Inbox or filed note is acknowledged without re-queueing.
+Shared text is written to Inbox under its stable share id before model readiness is checked. When the writing model is unavailable or organization falls back, the saved Inbox note is sufficient to acknowledge and clear the platform outbox. A failed Inbox write leaves the share pending for review or retry. Repeated delivery reuses the same note id, so it cannot create a duplicate.
 
 Raw-fallback review marks the note as saved as written; supporting copy only explains that automatic sorting failed.
 

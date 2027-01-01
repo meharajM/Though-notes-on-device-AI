@@ -54,10 +54,8 @@ export function ImportScreen({
   const queueImportedThought = useAppStore(state => state.queueImportedThought);
   const autoFileSharedContent = useAppStore(state => state.autoFileSharedContent);
   const addThought = useAppStore(state => state.addThought);
-  const selectedModelInstalled = useAppStore(state => state.selectedModelInstalled);
   const selectedModelDownloading = useAppStore(state => state.selectedModelDownloading);
   const selectedModelProgress = useAppStore(state => state.selectedModelProgress);
-  const liteRtEnabled = useAppStore(state => state.liteRtEnabled);
 
   const [sourceMode, setSourceMode] = useState<SourceMode>('text');
   const [textValue, setTextValue] = useState('');
@@ -153,11 +151,6 @@ export function ImportScreen({
       });
       return;
     }
-    if (selectedModelDownloading) return;
-    if (!liteRtEnabled || !selectedModelInstalled) {
-      manualFallbackSharedId.current = sharedId;
-      return;
-    }
     if (busyRef.current) return;
     attemptedSharedId.current = sharedId;
     handleAutomaticSharedImport(pendingSharedContent).catch(importError => {
@@ -167,10 +160,7 @@ export function ImportScreen({
     active,
     appReady,
     handleAutomaticSharedImport,
-    liteRtEnabled,
     pendingSharedContent,
-    selectedModelDownloading,
-    selectedModelInstalled,
   ]);
 
   const availableTopics = useMemo(

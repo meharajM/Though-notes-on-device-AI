@@ -311,6 +311,15 @@ class EventEmitter: RCTEventEmitter {
     speechSynthesizer.speak(utterance)
   }
 
+  @objc func dismissKeyboard() {
+    DispatchQueue.main.async {
+      UIApplication.shared.connectedScenes
+        .compactMap { $0 as? UIWindowScene }
+        .flatMap(\.windows)
+        .forEach { $0.endEditing(true) }
+    }
+  }
+
   func sendBackgroundSynthesisRequested() {
     sendEvent(withName: "BackgroundSynthesisRequested", body: nil)
   }

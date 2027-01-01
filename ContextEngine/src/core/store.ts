@@ -7,7 +7,7 @@ import { RELEASE_CAPABILITIES } from './releaseCapabilities';
 import { AppStateStatus, NativeModules, Platform } from 'react-native';
 
 import { ContextSection, ContextManager, type BackupMergeResult } from '../modules/ContextManager';
-import { AudioEngineImpl } from '../modules/AudioEngine/AudioEngineImpl';
+import { audioEngine } from '../modules/AudioEngine/AudioEngineImpl';
 import type { AudioReadiness } from '../modules/AudioEngine';
 import { WHISPER_MODEL_SIZE, type WhisperModelDownloadProgress } from '../modules/AudioEngine/whisperModelManager';
 import type { TranscriptionResult } from '../modules/AudioEngine';
@@ -109,7 +109,7 @@ interface AppState {
   updateQueuedThought: (
     thoughtId: string,
     updates: { transcript?: string; selectedTopic?: string | null; sourceMetadata?: NoteSourceMetadata },
-  ) => boolean;
+  ) => Promise<boolean>;
   resolveQueueClarification: (thoughtId: string, selectedTopic: string) => boolean;
   removeQueuedThought: (thoughtId: string) => void;
   deleteRetainedAudioFromNote: (note: UnsynthesizedNoteReference) => Promise<boolean>;
@@ -143,7 +143,6 @@ type InitializeEngineOptions = {
   eagerSynthesis?: boolean;
 };
 
-const audioEngine = new AudioEngineImpl();
 let queueSubscription: (() => void) | null = null;
 let queueCompletionRevision = 0;
 let queuedSynthesisSchedule: Promise<boolean> | null = null;
@@ -178,6 +177,15 @@ const EMPTY_AUDIO_READINESS: AudioReadiness = {
 
 const STOP_CAPTURE_TIMEOUT_MS = 30000;
 const ACTIVE_RECORDING_STATES: RecordingState[] = ['starting', 'recording', 'stopping', 'transcribing'];
+
+const withAudioCaptureLease = async <T>(operation: () => Promise<T>): Promise<T> => {
+  await SynthesisService.beginAudioCapture();
+  try {
+    return await operation();
+  } finally {
+    SynthesisService.endAudioCapture();
+  }
+};
 
 const isRecordingActive = (recordingState: RecordingState) => ACTIVE_RECORDING_STATES.includes(recordingState);
 
@@ -295,7 +303,7 @@ const resolveImportPreview = async (draft: ImportDraft, synthesisEnabled = true)
       throw new Error('Select a voice file before previewing the import');
     }
 
-    const transcription = await audioEngine.transcribeFile(voiceSource);
+    const transcription = await withAudioCaptureLease(() => audioEngine.transcribeFile(voiceSource));
     transcript = transcription.text.trim();
 
     if (!transcript) {
@@ -373,11 +381,14 @@ const syncQueueStateToStore = (state: QueueState, event: QueueEvent) => {
     currentStatus === BACKGROUND_QUEUE_SCHEDULED_STATUS ||
     currentStatus === BACKGROUND_QUEUE_SCHEDULE_FAILED_STATUS;
   const store = useAppStore.getState();
+  const liteRtReadiness = SynthesisService.getLiteRtReadiness();
   const fallbackStatus = !store.liteRtEnabled
     ? 'Saved to Inbox: turn on the writing helper in Settings to sort this note.'
-    : !SynthesisService.getLiteRtReadiness()?.available
+    : !liteRtReadiness?.available
       ? store.selectedModelInstalled
-        ? 'Saved to Inbox: the writing helper could not start. Check Settings.'
+        ? liteRtReadiness?.detail
+          ? `Saved to Inbox: the writing helper could not start. ${liteRtReadiness.detail}`
+          : 'Saved to Inbox: the writing helper could not start. Check Settings.'
         : 'Saved to Inbox: download the writing helper in Settings to sort this note.'
       : 'Saved to Inbox: the writing helper could not choose a topic. Retry this note from Inbox.';
   const completedStatus =
@@ -765,7 +776,7 @@ export const useAppStore = create<AppState>((set, get) => {
         RELEASE_CAPABILITIES.voiceCapture && !get().audioReadiness.transcriptionReady
       ) {
         try {
-          const audioReadiness = await audioEngine.initializeModels();
+          const audioReadiness = await withAudioCaptureLease(() => audioEngine.initializeModels());
           if (audioReadiness.transcriptionReady) {
             set({
               audioReadiness,
@@ -1273,9 +1284,9 @@ export const useAppStore = create<AppState>((set, get) => {
             const scheduled = await scheduleUserInitiatedModelDownload(null, true, WHISPER_MODEL_SIZE);
             if (!scheduled) throw new Error('Could not schedule this model download to continue in the background. Please retry.');
           }
-          const readiness = await audioEngine.downloadWhisperModel((update: WhisperModelDownloadProgress) => {
+          const readiness = await withAudioCaptureLease(() => audioEngine.downloadWhisperModel((update: WhisperModelDownloadProgress) => {
             set({ whisperModelProgress: update.progress });
-          });
+          }));
           if (!readiness.transcriptionReady) {
             throw new Error(readiness.errors[0] ?? 'Voice model could not be initialized');
           }
@@ -1314,10 +1325,11 @@ export const useAppStore = create<AppState>((set, get) => {
       const deviceReadiness = await get().refreshDeviceReadiness();
       syncModelConfig();
       const modelInstalled = get().models.find(model => model.id === get().selectedModelId)?.installed ?? false;
+      const deferAudioForSynthesis = Platform.OS === 'ios' && eagerSynthesis;
 
-      if (eagerAudio && RELEASE_CAPABILITIES.voiceCapture) {
+      if (eagerAudio && RELEASE_CAPABILITIES.voiceCapture && !deferAudioForSynthesis) {
         try {
-          audioReadiness = await audioEngine.initializeModels();
+          audioReadiness = await withAudioCaptureLease(() => audioEngine.initializeModels());
           audioReady = audioReadiness.transcriptionReady;
           set({
             isInitialized: audioReady,
@@ -1352,7 +1364,9 @@ export const useAppStore = create<AppState>((set, get) => {
           set({
             isInitialized: audioReady,
             audioReadiness,
-            status: !RELEASE_CAPABILITIES.voiceCapture
+            status: deferAudioForSynthesis
+              ? 'Ready for local capture'
+              : !RELEASE_CAPABILITIES.voiceCapture
               ? modelInstalled ? 'Ready for local capture' : 'Model missing'
               : audioReady ? 'Idle' : 'Audio Unavailable',
           });
@@ -1569,50 +1583,62 @@ export const useAppStore = create<AppState>((set, get) => {
         return true;
       }
 
-      const state = get();
-      if (!state.liteRtEnabled || !state.selectedModelInstalled || state.selectedModelDownloading) {
-        return false;
-      }
-
       const transcript = existingInboxNote?.thought.text ?? text.trim();
-      const preview = await get().analyzeImportDraft({ sourceKind: 'text', text: transcript });
-      if (preview.source !== 'litert' || preview.suggestedTopic.trim().toLowerCase() === 'inbox') return false;
-
-      const sourceMetadata: NoteSourceMetadata = {
-        ...existingInboxNote?.thought.sourceMetadata,
-        ...buildImportSourceMetadata({ sourceKind: 'text', text: transcript }, preview.transcript),
-        transcript: existingInboxNote?.thought.sourceTranscript ?? preview.transcript,
-        summary: preview.summary?.trim() || undefined,
-      };
+      if (!transcript) return false;
       const sourceNote = existingInboxNote
         ? {
             noteId: sharedContentId,
             sectionHeader: existingInboxNote.section.header,
             thoughtText: existingInboxNote.thought.text,
           }
-        : await persistCaptureToInbox(preview.transcript, 'text', {
+        : await persistCaptureToInbox(transcript, 'text', {
             noteId: sharedContentId,
-            sourceMetadata,
+            sourceMetadata: buildImportSourceMetadata({ sourceKind: 'text', text: transcript }, transcript),
           });
-      const committed = await ContextManager.commitSynthesisResult(
-        {
-          sectionHeader: sourceNote.sectionHeader,
-          thoughtText: sourceNote.thoughtText,
-          noteId: sharedContentId,
-        },
-        preview.suggestedTopic,
-        preview.refinedText,
-        {
-          noteId: sharedContentId,
-          sourceKind: 'text',
-          sourceTranscript: sourceMetadata.transcript ?? preview.transcript,
-          sourceMetadata,
-        },
-      );
-      if (!committed) throw new Error('Shared response could not be filed');
-
       await get().loadContext();
-      set({ status: `Organized into ${preview.suggestedTopic}` });
+
+      const state = get();
+      if (!state.liteRtEnabled || !state.selectedModelInstalled || state.selectedModelDownloading) {
+        set({ status: 'Saved to Inbox: shared text is ready to organize when the writing helper is available.' });
+        return true;
+      }
+
+      try {
+        const preview = await get().analyzeImportDraft({ sourceKind: 'text', text: transcript });
+        if (preview.source !== 'litert' || preview.suggestedTopic.trim().toLowerCase() === 'inbox') {
+          set({ status: 'Saved to Inbox: shared text could not be organized yet.' });
+          return true;
+        }
+
+        const sourceMetadata: NoteSourceMetadata = {
+          ...existingInboxNote?.thought.sourceMetadata,
+          ...buildImportSourceMetadata({ sourceKind: 'text', text: transcript }, preview.transcript),
+          transcript: existingInboxNote?.thought.sourceTranscript ?? preview.transcript,
+          summary: preview.summary?.trim() || undefined,
+        };
+        const committed = await ContextManager.commitSynthesisResult(
+          {
+            sectionHeader: sourceNote.sectionHeader,
+            thoughtText: sourceNote.thoughtText,
+            noteId: sharedContentId,
+          },
+          preview.suggestedTopic,
+          preview.refinedText,
+          {
+            noteId: sharedContentId,
+            sourceKind: 'text',
+            sourceTranscript: sourceMetadata.transcript ?? preview.transcript,
+            sourceMetadata,
+          },
+        );
+        if (!committed) throw new Error('Shared response could not be filed');
+
+        await get().loadContext();
+        set({ status: `Organized into ${preview.suggestedTopic}` });
+      } catch (error) {
+        console.warn('[Share] Local organization failed after Inbox save:', error);
+        set({ status: 'Saved to Inbox: shared text can be organized later.' });
+      }
       return true;
     },
 
@@ -1700,10 +1726,33 @@ export const useAppStore = create<AppState>((set, get) => {
       return queuedCount;
     },
 
-    updateQueuedThought: (thoughtId, updates) => {
-      const updated = ProcessingQueueManager.updateQueuedThought(thoughtId, updates);
+    updateQueuedThought: async (thoughtId, updates) => {
+      const updated = await ProcessingQueueManager.updateQueuedThoughtPersisted(
+        thoughtId,
+        updates,
+        async (thought, requestedUpdates) => {
+          const sourceMetadata = {
+            ...thought.sourceMetadata,
+            ...thought.sourceContext?.sourceMetadata,
+            ...requestedUpdates.sourceMetadata,
+            ...(requestedUpdates.selectedTopic !== undefined
+              ? { selectedTopic: requestedUpdates.selectedTopic }
+              : {}),
+          };
+          const sectionHeader = await ContextManager.updateThoughtAndResolveSection(
+            thought.sourceContext?.sectionHeader ?? 'Inbox',
+            thought.noteId,
+            {
+              ...(requestedUpdates.transcript !== undefined ? { text: requestedUpdates.transcript } : {}),
+              sourceMetadata,
+              updatedAt: new Date().toISOString(),
+            },
+          );
+          return Boolean(sectionHeader);
+        },
+      );
       if (!updated) {
-        set({ status: 'Queued item cannot be updated yet' });
+        set({ status: 'Queued item could not be saved. It may already be processing.' });
         return false;
       }
 
@@ -1719,6 +1768,11 @@ export const useAppStore = create<AppState>((set, get) => {
         queueJobs: ProcessingQueueManager.getQueueSnapshot(),
         status: 'Queued item updated',
       });
+      try {
+        await get().loadContext();
+      } catch (error) {
+        console.warn('[Queue] Durable edit saved, but the visible Inbox did not refresh:', error);
+      }
 
       return true;
     },
@@ -1851,7 +1905,7 @@ export const useAppStore = create<AppState>((set, get) => {
           }
         }
         if (eligible.length === 0) return noRecovery;
-        const audioReadiness = await audioEngine.initializeModels();
+        const audioReadiness = await withAudioCaptureLease(() => audioEngine.initializeModels());
         set({ audioReadiness, isInitialized: audioReadiness.transcriptionReady });
         if (!audioReadiness.transcriptionReady || get().isRecording || isRecordingActive(get().recordingState)) {
           return noRecovery;
@@ -1918,13 +1972,18 @@ export const useAppStore = create<AppState>((set, get) => {
 
         let result: TranscriptionResult;
         try {
-          result = await audioEngine.transcribeFile(audioFilePath);
+          result = await withAudioCaptureLease(() => audioEngine.transcribeFile(audioFilePath));
         } catch (error) {
           console.warn('[Capture] Retained-audio transcription retry failed:', error);
           return false;
         }
         const transcript = result.text.trim();
-        if (!transcript) return false;
+        if (!transcript) {
+          if (result.error?.toLowerCase().includes('timed out')) {
+            set({ status: 'Transcription timed out; audio remains in Inbox. Retry when ready.' });
+          }
+          return false;
+        }
 
         const currentThought = await findRetainedThought();
         if (
@@ -2066,81 +2125,93 @@ export const useAppStore = create<AppState>((set, get) => {
       if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
         return false;
       }
-      let latestReadiness = get().audioReadiness;
-      if (!latestReadiness.transcriptionReady) {
-        try {
-          latestReadiness = await audioEngine.initializeModels();
-          set({ audioReadiness: latestReadiness });
-        } catch (error) {
-          if (!wakeWordTriggered) throw error;
-          console.warn('[Capture] Wake-word capture declined because audio is unavailable:', error);
+      await SynthesisService.beginAudioCapture();
+      let captureStarted = false;
+      try {
+        let latestReadiness = get().audioReadiness;
+        const canCaptureWithoutTranscription = Platform.OS === 'ios' && !wakeWordTriggered;
+        if (!latestReadiness.transcriptionReady && !canCaptureWithoutTranscription) {
+          try {
+            latestReadiness = await withAudioCaptureLease(() => audioEngine.initializeModels());
+            set({ audioReadiness: latestReadiness });
+          } catch (error) {
+            if (!wakeWordTriggered) throw error;
+            console.warn('[Capture] Wake-word capture declined because audio is unavailable:', error);
+            set({ status: 'Recording unavailable' });
+            return false;
+          }
+        }
+
+        if (
+          (!latestReadiness.transcriptionReady && !canCaptureWithoutTranscription) ||
+          (wakeWordTriggered && !latestReadiness.wakeWordReady) ||
+          (!wakeWordTriggered && !get().pushToRecordEnabled)
+        ) {
           set({ status: 'Recording unavailable' });
           return false;
         }
-      }
 
-      if (
-        !latestReadiness.transcriptionReady ||
-        (wakeWordTriggered && !latestReadiness.wakeWordReady) ||
-        (!wakeWordTriggered && !get().pushToRecordEnabled)
-      ) {
-        set({ status: 'Recording unavailable' });
-        return false;
-      }
-
-      const recordingState = get().recordingState;
-      if (recordingState !== 'idle' && recordingState !== 'error') {
-        return false;
-      }
-      if (recordingState === 'error') {
-        set(recordingStatePatch('idle', 'Capture Ready'));
-      }
-
-      set(recordingStatePatch('starting', 'Starting...'));
-
-      try {
-        const hasPermission = await requestAudioPermissions();
-        if (!hasPermission) {
-          set(recordingStatePatch('idle', 'Microphone access needed'));
+        const recordingState = get().recordingState;
+        if (recordingState !== 'idle' && recordingState !== 'error') {
           return false;
         }
-
-        // A foreground wake-word opt-in may be disabled while a permission prompt is open.
-        // Refuse before promoting the pending audio stream if that happens.
-        if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
+        if (recordingState === 'error') {
           set(recordingStatePatch('idle', 'Capture Ready'));
-          return false;
         }
 
-        const notificationPermission = await requestRecordingNotificationPermission();
-        if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
-          set(recordingStatePatch('idle', 'Capture Ready'));
+        set(recordingStatePatch('starting', 'Starting...'));
+
+        try {
+          const hasPermission = await requestAudioPermissions();
+          if (!hasPermission) {
+            set(recordingStatePatch('idle', 'Microphone access needed'));
+            return false;
+          }
+
+          // A foreground wake-word opt-in may be disabled while a permission prompt is open.
+          // Refuse before promoting the pending audio stream if that happens.
+          if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
+            set(recordingStatePatch('idle', 'Capture Ready'));
+            return false;
+          }
+
+          const notificationPermission = await requestRecordingNotificationPermission();
+          if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
+            set(recordingStatePatch('idle', 'Capture Ready'));
+            return false;
+          }
+          await audioEngine.startRecording(() => {
+            // Terminal stream failures use the same stop/retention path as every Stop surface.
+            if (get().recordingState === 'starting') set(recordingStatePatch('recording', 'Stopping failed microphone...'));
+            void get().stopCapture();
+          });
+          const currentRecordingState = get().recordingState;
+          if (currentRecordingState !== 'starting') {
+            captureStarted = isRecordingActive(currentRecordingState);
+            return currentRecordingState === 'recording';
+          }
+          captureStarted = true;
+          const inputLabel = audioEngine.getCaptureInputLabel?.();
+          const listeningStatus = inputLabel ? `Listening with ${inputLabel}` : 'Listening...';
+          set(recordingStatePatch(
+            'recording',
+            notificationPermission ? listeningStatus : `${listeningStatus} · stop from app`,
+          ));
+          return true;
+        } catch (error) {
+          const errorObj = error as any;
+          console.error('Failed to start recording details:', {
+            message: errorObj?.message,
+            stack: errorObj?.stack,
+            keys: errorObj ? Object.keys(errorObj) : [],
+            raw: String(error)
+          });
+          const message = errorObj?.message || String(error);
+          set(recordingStatePatch('error', message ? `Mic Error: ${message}` : 'Mic Error'));
           return false;
         }
-        await audioEngine.startRecording(() => {
-          // Terminal stream failures use the same stop/retention path as every Stop surface.
-          if (get().recordingState === 'starting') set(recordingStatePatch('recording', 'Stopping failed microphone...'));
-          void get().stopCapture();
-        });
-        if (get().recordingState !== 'starting') return get().recordingState === 'recording';
-        const inputLabel = audioEngine.getCaptureInputLabel?.();
-        const listeningStatus = inputLabel ? `Listening with ${inputLabel}` : 'Listening...';
-        set(recordingStatePatch(
-          'recording',
-          notificationPermission ? listeningStatus : `${listeningStatus} · stop from app`,
-        ));
-        return true;
-      } catch (error) {
-        const errorObj = error as any;
-        console.error('Failed to start recording details:', {
-          message: errorObj?.message,
-          stack: errorObj?.stack,
-          keys: errorObj ? Object.keys(errorObj) : [],
-          raw: String(error)
-        });
-        const message = errorObj?.message || String(error);
-        set(recordingStatePatch('error', message ? `Mic Error: ${message}` : 'Mic Error'));
-        return false;
+      } finally {
+        if (!captureStarted) SynthesisService.endAudioCapture();
       }
     },
 
@@ -2151,7 +2222,11 @@ export const useAppStore = create<AppState>((set, get) => {
         try {
           const stopWidgetCapture = NativeModules.EventEmitter?.stopWidgetVoiceCapture;
           if (typeof stopWidgetCapture !== 'function') throw new Error('Widget recording control is unavailable');
-          await stopWidgetCapture.call(NativeModules.EventEmitter);
+          const audioSaved = await stopWidgetCapture.call(NativeModules.EventEmitter);
+          if (audioSaved !== true) {
+            set({ widgetVoiceCaptureActive: false });
+            throw new Error('The widget recording did not save audio. Try recording again.');
+          }
           set({ widgetVoiceCaptureActive: false, ...recordingStatePatch('idle', 'Saving widget recording...') });
           await get().recoverInterruptedRecordings();
           const recovered = await get().retryRetainedInboxAudio({ queueSynthesis: true });
@@ -2253,12 +2328,18 @@ export const useAppStore = create<AppState>((set, get) => {
 
           if (result.audioFilePath) {
             await persistRetainedCapture(result.audioFilePath);
-            set(recordingStatePatch('error', retainedStatus()));
+            const status = result.error?.toLowerCase().includes('timed out')
+              ? `Transcription timed out. ${retainedStatus()}. Open the note to retry.`
+              : retainedStatus();
+            set(recordingStatePatch('error', status));
             return result;
           }
 
           if (result.error) {
-            set(recordingStatePatch('error', `Process Error: ${result.error}`));
+            set(recordingStatePatch(
+              'error',
+              retainedAudioFilePath ? retainedStatus() : `Process Error: ${result.error}`,
+            ));
             return result;
           }
 
@@ -2286,7 +2367,7 @@ export const useAppStore = create<AppState>((set, get) => {
               : message ? `Process Error: ${message}` : 'Process Error',
           ));
           return captureResult;
-        });
+        }).finally(() => SynthesisService.endAudioCapture());
 
         return await withTimeout(
           completion,
@@ -2315,7 +2396,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
 
       try {
-        const result = await audioEngine.transcribeFile(QA_SAMPLE_WAV);
+        const result = await withAudioCaptureLease(() => audioEngine.transcribeFile(QA_SAMPLE_WAV));
         set({
           status: result.text ? `QA transcript: ${result.text.slice(0, 240)}` : 'QA transcript: no speech detected',
         });

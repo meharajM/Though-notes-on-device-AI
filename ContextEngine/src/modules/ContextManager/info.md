@@ -19,6 +19,8 @@ Each persisted topic file is:
 - `createBackup()` builds a versioned JSON snapshot through the serialized store and fails on storage read errors instead of exporting an empty archive.
 - `mergeBackup(json)` validates the complete archive before writes, appends missing notes by stable identity, preserves conflicting local notes, and reports retryable partial-write failures.
 - Backups preserve note text, ids, timestamps, and source transcript metadata. They omit app-private audio paths and are limited to 10 MB.
+- Synthesis moves preserve the source capture time, including an absent legacy time. Backup field validation is bounded by the total 10 MB UTF-8 archive limit so accepted long topics, notes, and metadata can round-trip.
+- Source metadata may carry a single-line `selectedTopic` for durable queued edits. Empty or cleared selections are omitted and reload as no selection.
 - Manual, Assistant, and successful voice captures are persisted first under `Inbox` so capture durability does not depend on the in-memory synthesis queue.
 - `getInboxThoughts(sections)` extracts persisted Inbox entries and source metadata for re-synthesis.
 - `removeThought(sectionHeader, thoughtText)` removes one matching persisted entry plus its source metadata.

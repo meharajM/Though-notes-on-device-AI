@@ -11,6 +11,14 @@ Human-readable companion files:
 - `AGENTS.md` for project-level coding-agent rules
 - `info.md` files for directory-level architecture notes
 
+## Current release state — 2027-01-01
+
+Android **1.0.13 / code 14** APK and AAB are built locally. Android release preflight passes **14/14**; combined preflight passes **19/20**, with Apple Distribution signing as the only failed check. Current source fingerprint: `29d61d944d3a0b1e1dc29056406d1ca11c613e6d51ea63cae9588244067ad96e`. APK SHA-256: `3993bff70c71bb203144044c7dd664e7898f59d28567b4dc6932a69c71ccccbe`; AAB SHA-256: `ebf6f7e5d55896f5701642201c07381565525db123c765861d5ff53a93540d4b`.
+
+Shared Jest regression passes **53 suites / 595 tests** with `--forceExit`; the unforced Jest process stays alive after the passing summary. The iOS simulator E2E run passes **7/7 applicable journeys**; Android-only cases are skipped there. Earlier current-source Android E2E covered speech-sample transcription, process-death recovery, actual Gemma topic filing, and Inbox fallback; share-to-Inbox passed in an isolated rerun after a Detox attach failure. No Android ADB device or paired iPhone is currently available, so current-candidate physical QA remains open.
+
+Google Play production is **1.0.11 / code 12**; **1.0.12 / code 13** remains in an unsubmitted Console draft. The corrected en-US listing draft is saved but unsubmitted; the public listing still contains unsupported meeting/transcript claims. Console also blocks review on the incomplete trader-status declaration, and Data Safety needs owner review. App Store release remains blocked by the missing Apple Distribution identity/profile. No upload or publication occurred; phase 11 stays `in_progress`. See [the execution record](android-release-recovery-plan.md).
+
 Voice-import implementation (2026-12-12): analyzed previews reuse a stable note ID on retry. Native iOS/Android picker copies stream with a 100 MB cap, remove partial copies on failure, and support cleanup confined to the staging directory. Accepted imports retain transcript/source kind without a temporary audio path. Focused JS/Android tests, typecheck, and Swift syntax parsing pass. Voice import remains release-gated pending physical format verification and a full iOS build.
 Wake-word store handoff (2026-12-12): a separate `wakeWordEnabled` opt-in can start the shared capture/Inbox recovery path independently of Push to Record after the release gate is enabled. Declined, busy, or unavailable triggers return false before promotion so AudioEngine can clean its pending stream. Focused tests pass 24/24; full regression passes 51 suites/548 tests. The release gate remains off pending physical validation.
 
@@ -42,7 +50,7 @@ Redmi 3S/API 30, isolated 1.0.12/code 13. Compact assistant remained installed a
 
 Read `status.json.currentPhase` first, then open the matching phase object in `phases.json`.
 
-Active phase as of 2026-11-08:
+Active phase as of 2027-01-01:
 - `phase-11-roadmap-hardening-and-release-qa` (`in_progress`)
 
 Physical-device builds (2026-12-12) from `main` at `77ed8776` are saved in `/Volumes/MAC_APPS/Meharaj-Storage-20261107/ContextEngineBuilds/device-builds-20261212-77ed8776/`. The development-signed iOS 1.0 (build 3) IPA passed signature and archive checks. Its iPhone 14 provisioning profiles expire December 19, 2026. The debug-signed Android 1.0.7 (code 8) device-test APK passed signature verification and uses the separate `com.meharaj.contextengine.deviceTest` package. Installation is pending on both platforms. CoreDevice reported the paired iPhone was locked, and ADB detected no Android device.

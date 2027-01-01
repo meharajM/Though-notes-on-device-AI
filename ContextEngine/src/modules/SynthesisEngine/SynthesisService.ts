@@ -1,3 +1,7 @@
+import { Platform } from 'react-native';
+
+import { audioEngine } from '../AudioEngine/AudioEngineImpl';
+import { getModelPromptReserve } from './models';
 import { MAX_PROMPT_BYTES, SynthesisEngine, splitUtf8, utf8Length } from './index';
 import { LiteRtSynthesisRuntime } from './runtimes/LiteRtSynthesisRuntime';
 import { RawFallbackSynthesisRuntime } from './runtimes/RawFallbackSynthesisRuntime';
@@ -16,6 +20,7 @@ interface SynthesisOptions {
 
 const FALLBACK_TOPIC = 'Inbox';
 const GENERIC_TOPIC_NAMES = new Set(['general', 'notes', 'misc', 'miscellaneous', 'random', 'other']);
+const IOS_MAX_CONTEXT_TOKENS = 1024;
 
 export class SynthesisService {
   private static options: SynthesisOptions = {
@@ -27,12 +32,21 @@ export class SynthesisService {
   private static liteRtReadiness: RuntimeReadiness | null = null;
   private static requestedOptions = this.options;
   private static operationQueue: Promise<unknown> = Promise.resolve();
+  private static audioCaptureCount = 0;
+  private static resumeAfterAudioCapture: (() => void) | null = null;
 
   static configure(options: Partial<SynthesisOptions>): void {
-    this.requestedOptions = {
+    const nextOptions = {
       ...this.requestedOptions,
       ...options,
     };
+    if (Platform.OS === 'ios' && options.modelConfig) {
+      nextOptions.modelConfig = {
+        ...options.modelConfig,
+        maxTokens: Math.min(options.modelConfig.maxTokens, IOS_MAX_CONTEXT_TOKENS),
+      };
+    }
+    this.requestedOptions = nextOptions;
   }
 
   private static runExclusive<T>(operation: () => Promise<T>, applyConfiguration = true, options: { onProgress?: () => void; isCancelled?: () => boolean } = {}): Promise<T> {
@@ -65,7 +79,43 @@ export class SynthesisService {
     return this.runExclusive(() => this.initializeCurrentRuntime());
   }
 
+  static beginAudioCapture(): Promise<void> {
+    if (Platform.OS !== 'ios') return Promise.resolve();
+    if (this.audioCaptureCount > 0) {
+      this.audioCaptureCount += 1;
+      return Promise.resolve();
+    }
+    return this.runExclusive(async () => {
+      if (this.audioCaptureCount > 0) {
+        this.audioCaptureCount += 1;
+        return;
+      }
+      await this.liteRtRuntime.release();
+      this.liteRtReadiness = null;
+      this.audioCaptureCount = 1;
+    }, false);
+  }
+
+  static endAudioCapture(): void {
+    if (Platform.OS !== 'ios') return;
+    this.audioCaptureCount = Math.max(0, this.audioCaptureCount - 1);
+    if (this.audioCaptureCount === 0) {
+      this.resumeAfterAudioCapture?.();
+      this.resumeAfterAudioCapture = null;
+    }
+  }
+
+  private static waitForAudioCapture(): Promise<void> | null {
+    if (this.audioCaptureCount === 0) return null;
+    return new Promise<void>(resolve => {
+      this.resumeAfterAudioCapture = resolve;
+    });
+  }
+
   private static async initializeCurrentRuntime(onProgress?: () => void): Promise<RuntimeReadiness> {
+    const audioCaptureWait = this.waitForAudioCapture();
+    if (audioCaptureWait) await audioCaptureWait;
+    if (Platform.OS === 'ios') await audioEngine.releaseTranscriptionModel();
     if (!this.options.liteRtEnabled) {
       this.liteRtReadiness = {
         available: false,
@@ -87,6 +137,8 @@ export class SynthesisService {
   static extractReminder(prompt: string): Promise<string | null> {
     return this.runExclusive(async () => {
       if (!this.options.liteRtEnabled || !this.liteRtRuntime.extractReminder) return null;
+      const audioCaptureWait = this.waitForAudioCapture();
+      if (audioCaptureWait) await audioCaptureWait;
       if (!this.liteRtReadiness?.available) await this.initializeCurrentRuntime();
       if (!this.liteRtReadiness?.available) return null;
       try {
@@ -140,6 +192,18 @@ export class SynthesisService {
     return purchase && foodOrDrink && !healthIntent;
   }
 
+  private static hasTopicTextEvidence(
+    summary: SynthesizedThought,
+    topic: string,
+    topicContexts: TopicContext[],
+  ): boolean {
+    const stopWords = new Set(['about', 'after', 'also', 'and', 'are', 'before', 'but', 'for', 'from', 'have', 'into', 'that', 'the', 'then', 'this', 'with', 'your']);
+    const terms = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter(term => !stopWords.has(term)));
+    const context = topicContexts.find(item => item.topic === topic)?.content ?? '';
+    const candidateTerms = terms(`${topic} ${context}`);
+    return [...terms(`${summary.topic} ${summary.summary ?? ''}`)].some(term => candidateTerms.has(term));
+  }
+
   static synthesize(
     transcript: string,
     existingTopics: string[],
@@ -162,6 +226,8 @@ export class SynthesisService {
     onProgress?: () => void,
   ): Promise<SynthesizedThought> {
     onProgress?.();
+    const audioCaptureWait = this.waitForAudioCapture();
+    if (audioCaptureWait) await audioCaptureWait;
     const trimmedTranscript = transcript.trim();
     if (!trimmedTranscript) {
       return this.rawFallbackRuntime.synthesize({
@@ -184,6 +250,10 @@ export class SynthesisService {
       }
 
       if (!this.liteRtReadiness?.available) {
+        console.warn(
+          '[SynthesisService] LiteRT unavailable; keeping note in Inbox.',
+          this.liteRtReadiness?.detail ?? 'Runtime readiness is unknown.',
+        );
         return this.rawFallbackRuntime.synthesize({
           transcript: trimmedTranscript,
           existingTopics,
@@ -197,13 +267,16 @@ export class SynthesisService {
       return await this.routeAcrossLibrary(result, trimmedTranscript, existingTopics, topicContexts, onProgress);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
+      const invalidResponse = detail.includes(' response rejected:');
       this.liteRtReadiness = {
         available: false,
         status: detail.includes('timed out') ? 'unavailable' : 'error',
         detail: `LiteRT synthesis failed; captures will be stored raw in Inbox. ${detail}`,
         nativeState: {
-          crashRisk: true,
-          code: detail.includes('timed out') ? 'LITERT_SYNTHESIS_TIMEOUT' : 'LITERT_SYNTHESIS_FAILED',
+          crashRisk: !invalidResponse,
+          code: detail.includes('timed out')
+            ? 'LITERT_SYNTHESIS_TIMEOUT'
+            : invalidResponse ? 'LITERT_INVALID_RESPONSE' : 'LITERT_SYNTHESIS_FAILED',
           modelPath: this.options.modelConfig.modelPath,
           backend: this.options.modelConfig.backend,
           maxTokens: this.options.modelConfig.maxTokens,
@@ -218,7 +291,7 @@ export class SynthesisService {
   }
 
   private static promptBudget(): number {
-    return Math.min(MAX_PROMPT_BYTES, this.options.modelConfig.maxTokens - 384);
+    return Math.min(MAX_PROMPT_BYTES, this.options.modelConfig.maxTokens - getModelPromptReserve());
   }
 
   private static async callRuntime(
@@ -294,6 +367,7 @@ export class SynthesisService {
     const proposedNewTopic = this.isRouteableTopic(summary.topic) && !existingTopicNames.has(normalizeTopic(summary.topic))
       ? summary.topic
       : FALLBACK_TOPIC;
+    const routeTranscript = `Suggested topic: ${summary.topic}\nSummary: ${summary.summary!}`;
     let contenders: string[] = [];
     let clarification: SynthesizedThought['clarification'];
     while (remaining.length > 0) {
@@ -301,13 +375,13 @@ export class SynthesisService {
       let added = 0;
       while (remaining.length > 0) {
         const next = [...batch, remaining[0]];
-        if (utf8Length(SynthesisEngine.generatePrompt(summary.summary!, next, this.selectTopicContexts(next, topicContexts), 'route')) > this.promptBudget()) break;
+        if (utf8Length(SynthesisEngine.generatePrompt(routeTranscript, next, this.selectTopicContexts(next, topicContexts), 'route')) > this.promptBudget()) break;
         batch.push(remaining.shift()!);
         added++;
       }
       if (!added) throw new Error('Topic candidates exceed the bounded input budget');
       const result = await this.callRuntime({
-        transcript: summary.summary!,
+        transcript: routeTranscript,
         existingTopics: batch,
         topicContexts: this.selectTopicContexts(batch, topicContexts),
         task: 'route',
@@ -325,9 +399,15 @@ export class SynthesisService {
         contenders = clarification.options.map(option => option.topic);
       } else {
         clarification = undefined;
-        const matched = resolveTopic(result.topic);
+        const exactSummaryTopic = result.topic === 'NEW'
+          ? batch.find(topic => normalizeTopic(topic) === normalizeTopic(summary.topic))
+          : undefined;
+        const matched = exactSummaryTopic ?? resolveTopic(result.topic);
         if (!matched && result.topic !== 'NEW') throw new Error('Invalid topic selection');
-        contenders = matched ? [matched] : [];
+        // shortcut: reject unsupported matches to a new summary topic; revisit if local semantic confidence becomes available.
+        contenders = matched && (proposedNewTopic === FALLBACK_TOPIC || this.hasTopicTextEvidence(summary, matched, topicContexts))
+          ? [matched]
+          : [];
       }
     }
     return {
@@ -353,6 +433,9 @@ export class SynthesisService {
     };
     this.requestedOptions = this.options;
     this.operationQueue = Promise.resolve();
+    this.audioCaptureCount = 0;
+    this.resumeAfterAudioCapture?.();
+    this.resumeAfterAudioCapture = null;
     this.liteRtRuntime = new LiteRtSynthesisRuntime();
     this.rawFallbackRuntime = new RawFallbackSynthesisRuntime();
     this.liteRtReadiness = null;

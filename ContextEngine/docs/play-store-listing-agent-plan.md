@@ -1,16 +1,22 @@
 # Thought Notes Play Store listing update plan
 
 **Purpose:** hand off a precise, reviewable Play Console listing update to an AI agent.
-**Last verified:** 2026-10-31.
-**Status:** listing changes are saved in the English (United States) default listing draft. They are not sent to Google for review.
-**Authority:** this file is the current source of truth for Play listing copy, asset order, and update steps. Older listing snippets in `store-listing-refresh-draft.md` and the historical section of `store-submission-package.md` are superseded.
+**Last public-page check:** 2027-01-01.
+**Status:** the live public listing materially disagreed with the current app. On 2027-01-01 the authenticated Console check confirmed production `1.0.11` (code 12), an existing unsubmitted production release `1.0.12` (code 13), and four unsubmitted language listings. The en-US draft has now been corrected and saved: source-aligned short/full copy and four reviewed, non-meeting screenshots. It remains unsubmitted. Console also reports an incomplete app-level trader status declaration that blocks sending changes for review. Current Data Safety draft and AI-asset declarations still need owner review.
+**Authority:** this file contains a source-aligned correction draft and the recheck procedure. It is not evidence that the current Console draft or assets match. Older listing snippets in `store-listing-refresh-draft.md` and the historical section of `store-submission-package.md` are superseded.
 
-## Current Play Console state
+## Public listing mismatch found 2027-01-01
+
+The public Google Play page was checked at [Thought Notes on Google Play](https://play.google.com/store/apps/details?id=com.meharaj.contextengine). It was marked updated Nov 19, 2026 and currently advertises Meeting mode and a Meeting widget, live timestamped transcript chunks, generated action items, speaker labels, and selectable audio-retention periods. Current source supports user-started Record/Write capture, local English transcription after recording stops, and retaining audio when transcription fails; it has no Meeting mode/widget, live transcript chunks, speaker labels, action-item workflow, or configurable audio-retention setting. The saved en-US draft removes those claims. It also removes the two unsupported Meeting screenshots; four source-aligned phone images remain in the draft. The public page still has six screenshots because the corrected draft has not been sent for review. Production code 12 and the unsubmitted code 13 draft are verified in Console; no higher active release was found in open/internal testing.
+
+The local [privacy policy](privacy-policy.md) matches the current capture and retention behavior and was checked against its public Gist on 2027-01-01. The Play page currently says “No data collected” and “No data shared”; recheck the Data Safety declaration against model-download connection data and the current policy in Console. Do not infer Console state from the public badge.
+
+## Last authenticated Play Console snapshot — historical, 2026-10-31
 
 - App: Thought Notes, package `com.meharaj.contextengine`.
 - Default store listing language: English (United States), `en-US`.
 - Production: version **1.0.4**, version code **5**, marked Available on Google Play at **100% rollout** in **50/50 countries and regions**. It was released Oct 30 at 10:20 PM. The production track summary reports 0 installs.
-- The current en-US listing draft contains the metadata and phone screenshot order below. Console showed “Changes ready to send for review”; it has not been sent for review.
+- The en-US draft then contained the metadata and phone screenshot order below. Console showed “Changes ready to send for review”; this old status does not establish the current draft state.
 - The app icon, feature graphic, and four phone screenshots are attached. All six assets are labeled as created or edited using AI. The store-listing promotional video field is blank; tablet, desktop, and Android XR assets are also blank.
 - The separate foreground-service demonstration video belongs to App content; do not confuse it with the optional store-listing video field or change it as part of this listing update.
 - No new AAB is needed to submit listing metadata and assets. The three illustrated first-use Home cards are a later source change and are not in the live 1.0.4 app; Android's first card explains adding the Record/Write widget. The cards need a future build and release before users see them.
@@ -28,7 +34,7 @@ Priority search themes, used naturally:
 
 The wording is based on product fit and qualitative competitor language, not search-volume or ranking data. Do not add repeated keyword variants, claims about search rank, ratings, meeting transcription, lecture recording, audio-file import, multilingual transcription, always-listening, or guaranteed offline behavior.
 
-## Exact metadata to keep in the draft
+## Source-aligned metadata correction draft
 
 **App name — 29/30 characters**
 
@@ -41,51 +47,51 @@ This changes the Play Store title only. Keep the app’s Android launcher name a
 **Short description — 57/80 characters**
 
 ```text
-Capture the spark by voice. On-device AI finds its topic.
+Capture notes by text or voice. Organize ideas on-device.
 ```
 
-**Full description — 1,293/4,000 characters**
+**Full description — source-aligned draft**
 
 ```text
-Catch ideas while they’re fresh. Thought Notes is an on-device AI notes app that connects related ideas into searchable topics.
+Catch ideas while they’re fresh. Thought Notes keeps quick notes organized into searchable topic collections on your device.
 
-Voice notes, ready when ideas strike
-Tap Record in Thought Notes or on the home-screen widget. Your voice is transcribed locally in English and saved as text. Recording can continue while you switch apps; stop it in the app, from the widget, or from its notification when available.
+Capture by text or voice
+Write a note or tap Record in Thought Notes or on the Android home-screen widget. Recording starts only after you choose it. It can continue while you switch apps; stop it in the app, from the widget, or from its notification when available. English speech transcription runs on-device after recording stops.
 
 On-device AI, organized by topic
-When the on-device model is ready, Thought Notes groups related captures into topic collections and creates short summaries. Your original notes stay available alongside summaries. On compatible devices, the local AI model downloads automatically when system resources and storage allow.
+When the optional on-device writing model is installed and device resources allow, Thought Notes groups related captures into topics and can create short summaries. Your original notes stay available. If transcription fails, the saved recording stays in app-private storage for review or retry. If organization fails, the original note stays in Inbox.
 
-Bring assistant research back
-Share a topic with ChatGPT or another assistant through Android’s share sheet. Share the response back to Thought Notes; when the on-device model is ready, it finds the related topic and files the response automatically.
+Share selected notes
+Share a topic or note through Android’s system share sheet. Text shared back to Thought Notes is saved locally and may be organized when the on-device writing model is ready.
 
 Private by default
-Your notes and transcription stay on your device. Share only what you choose, or export a JSON backup. No account, ads, or publisher analytics. An internet connection is needed to download the AI model.
+Your notes, recordings, and transcription stay on your device unless you choose to share or export them. No account, ads, or publisher analytics. Android needs an internet connection to download its English transcription model and the optional writing model.
 
 For quick ideas, personal reminders, plans, and research threads worth building on.
 ```
 
-The copy describes automatic AI organization and response filing only when the local model is ready. Keep those readiness qualifiers. Voice transcription is English-only; note text and transcripts stay on-device, while the user can share selected context. The optional model download needs internet and can depend on device resources and storage.
+This copy describes only source-supported behavior. Keep the readiness qualifier for topic organization. Transcription is English-only and starts after recording stops. Successful working audio is normally deleted after the transcript is saved; failed or interrupted transcription may retain the recording for user review or retry. Do not add live transcription, meeting-specific capture, speaker identification, action items, or configurable retention unless those features are implemented and verified in a later build.
 
-## Phone screenshot order
+## Candidate phone screenshots — current Console assets unverified
 
-Keep the current four 1080 × 1920 JPEGs and use this order so the app’s main benefit appears first:
+The following four local 1080 × 1920 JPEGs are candidate assets only. The public page currently shows six screenshots, and no current authenticated Console view or final-build screenshot review is available. Re-capture or verify every asset against the release candidate before using it:
 
 1. `android/store-assets/proposed-daily-notes/03-on-device-topic-organization.jpg` — related notes, on-device AI, and summary in a topic.
 2. `android/store-assets/proposed-daily-notes/01-widget-voice-capture.jpg` — quick Record and Write from the home-screen widget.
 3. `android/store-assets/proposed-daily-notes/02-background-recording.jpg` — user-started recording with a visible Stop action and local English transcription.
 4. `android/store-assets/proposed-daily-notes/04-daily-notes-privacy.jpg` — everyday notes, topic preview, local storage, and sharing by choice.
 
-All four are current-build, ready-to-use scenes; they do not show setup screens or model downloads. Keep the existing 512 × 512 PNG icon and 1024 × 500 PNG feature graphic. They meet the dimensions shown in Console. Do not upload duplicate assets or add a setup screenshot.
+These files were previously prepared as ready-to-use scenes, but their current-build accuracy and the current Console icon/feature graphic attachments have not been verified. Do not upload or retain them without reviewing them against the release candidate and current Console requirements.
 
-The user confirmed that both icon and feature graphic used AI. The screenshot compositions use AI-assisted layouts around genuine app/widget captures. Keep the “created or edited using AI” declaration selected for the icon, feature graphic, and all four screenshots; if any asset changes later, reassess its provenance instead of copying labels blindly.
+The October Console snapshot recorded AI-created/edited declarations for its icon, feature graphic, and four screenshots. Recheck provenance and declarations for the current assets; do not copy these old selections blindly.
 
-## Console procedure for an AI agent
+## Console recheck and correction procedure
 
-1. Open the [Thought Notes default store listing](https://play.google.com/console/u/0/developers/5767661347278295715/app/4973607399581591268/store-listings/default/edit). Confirm the app ID and `Default – English (United States) – en-US` language.
-2. Compare the app name, short description, and full description with the exact strings above. If a field differs, replace it exactly and verify the Console character counter.
-3. Confirm the screenshots are ordered **topic organization → widget capture → background recording → everyday notes/privacy**. Reorder only the existing assets if needed. Keep the icon and feature graphic attached; do not alter optional video, other form factors, category, pricing, country availability, app content, or release tracks.
-4. On Review, confirm the AI-created/edited declaration and all six individual asset checkboxes remain selected. Review the en-US copy and asset preview for truncation, stale branding, or a misleading claim.
-5. Save as draft and verify Console confirms the saved state. Leave the listing draft unsubmitted until the owner reviews this exact content and screenshot order.
+1. Open the [Thought Notes default store listing](https://play.google.com/console/u/0/developers/5767661347278295715/app/4973607399581591268/store-listings/default/edit). Confirm the app ID and `Default – English (United States) – en-US` language. The corrected listing draft is saved; do not resubmit its old meeting screenshots.
+2. Compare the live listing and current draft with the source-aligned metadata above. Remove unsupported Meeting mode/widget, live transcript, action-item, speaker-label, and retention-period claims. Verify all character counts in Console.
+3. Review every screenshot against the release candidate. Replace images that show unsupported controls or imply unverified behavior; update asset count/order only after owner review.
+4. Recheck the AI-created/edited declaration, Data Safety answers, app-content declarations, privacy URL, track, package, signing certificate, and highest uploaded version code. Console currently blocks review on an incomplete app-level trader status declaration; the owner must complete it. Production is code 12 with code 13 already in the pending release, so the next candidate must use a higher code. The 2026-10-31 snapshot is historical and cannot establish any other current values.
+5. Save only as a draft, then verify Console confirms the saved state. Leave listing and app changes unsubmitted until the owner reviews the exact content and assets.
 
 After owner approval, submit the listing change through Publishing overview, then monitor automated checks and Google review. Do not upload a new AAB, change rollout or region settings, or treat saving the draft as submission. If Google requests changes, capture the exact request and update only the affected field or asset.
 

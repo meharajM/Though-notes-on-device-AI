@@ -1,16 +1,16 @@
 # Thought Notes Store Submission Package
 
-Updated: 2026-10-31. Application ID: `com.meharaj.contextengine`.
+Reviewed: 2027-01-01. Application ID: `com.meharaj.contextengine`.
 
-## Play Console snapshot from October 31, 2026
+## Historical Play Console snapshot from October 31, 2026
 
-The current Android release candidate is 1.0.12 (code 13), following the public Play version 1.0.11 (code 12). The [release tracker](../implementation/index.md) records verification and publication status.
+The authenticated Console recheck on 2027-01-01 confirms production version `1.0.11` (code 12), released Nov 20, 2026, and an unsubmitted `1.0.12` (code 13) production draft. The current local candidate has moved to `1.0.13` (code 14). The en-US listing draft was corrected and saved but remains unsubmitted. Play currently blocks review on the incomplete app-level trader status declaration. The [release tracker](../implementation/index.md) records local validation evidence; do not confuse local artifacts or saved drafts with a published release.
 
 - Production version **1.0.4 (version code 5)** is live at 100% rollout in 50/50 countries and regions. The Production track currently reports zero installs.
-- The English (United States) default listing has revised text and four reordered phone screenshots saved as a draft. It is **not submitted for review**.
-- The current exact listing, current screenshot order, AI-asset declarations, Console navigation, and safe agent workflow are documented in [play-store-listing-agent-plan.md](play-store-listing-agent-plan.md). Use that as the source of truth; do not submit without owner review.
-- The first-run Home guide is currently only in source. It is not part of live version 1.0.4 and needs a future build and release.
-- Publisher: **UMCreations**. Support: **meharaj137@gmail.com** · [Support](https://github.com/meharajM/Though-notes-on-device-AI/issues). Category: Productivity. Free; no ads, in-app purchases, account, or login. Listing language: English. The public [privacy policy](https://gist.github.com/meharajM/95c21961e6af613c8a076867c3870381) was updated and verified on 2026-10-31; local source is [privacy-policy.md](privacy-policy.md).
+- The en-US default listing then had revised text and four reordered phone screenshots saved as a draft. Its current draft state is unknown.
+- The public listing check on 2027-01-01 found unsupported Meeting mode/widget, live transcript, action-item, speaker-label, and configurable audio-retention claims. The [listing correction plan](play-store-listing-agent-plan.md) now contains a source-aligned draft and recheck steps; do not assume it is saved in Console.
+- The first-run Home guide was source-only in the 1.0.4 snapshot recorded in October 2026. Current live build contents have not been checked.
+- Publisher: **UMCreations**. Support: **meharaj137@gmail.com** · [Support](https://github.com/meharajM/Though-notes-on-device-AI/issues). Category: Productivity. Free; no ads, in-app purchases, account, or login. Listing language: English. The public [privacy policy](https://gist.github.com/meharajM/95c21961e6af613c8a076867c3870381) was checked against local source on 2027-01-01; local source is [privacy-policy.md](privacy-policy.md). The public listing currently shows “No data collected” and “No data shared”; the Console declaration still needs owner recheck against model-download connection data.
 
 ## Release and declaration guidance
 

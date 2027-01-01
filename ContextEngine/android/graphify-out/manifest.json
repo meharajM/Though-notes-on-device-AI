@@ -1,0 +1,434 @@
+{
+  "app/build.gradle": {
+    "mtime": 1798804283.1142037,
+    "seen": 1798806107.901315,
+    "ast_hash": "c6980894130e38b4e2b837f10798f14a",
+    "semantic_hash": "c6980894130e38b4e2b837f10798f14a"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/AutomaticReminderInstrumentedTest.kt": {
+    "mtime": 1793534176.0634358,
+    "seen": 1797332755.2858298,
+    "ast_hash": "681879619e612dafbe36f43c02ef8b7a",
+    "semantic_hash": "681879619e612dafbe36f43c02ef8b7a"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/BackgroundSynthesisWorkerInstrumentedTest.kt": {
+    "mtime": 1793561602.975433,
+    "seen": 1797332755.285831,
+    "ast_hash": "da55fd8814319373d5cb5c59fbbac157",
+    "semantic_hash": "da55fd8814319373d5cb5c59fbbac157"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/CapturePreferencesInstrumentedTest.kt": {
+    "mtime": 1793864233.6013522,
+    "seen": 1797332755.285832,
+    "ast_hash": "4e3a47a8e8fd7db46468756f80e2c57c",
+    "semantic_hash": "4e3a47a8e8fd7db46468756f80e2c57c"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/ContextEngineAndroidTestRunner.kt": {
+    "mtime": 1793372652.5350902,
+    "seen": 1797332755.285833,
+    "ast_hash": "1eb6ff48f02db2d63e13d8992b19ae7d",
+    "semantic_hash": "1eb6ff48f02db2d63e13d8992b19ae7d"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/DetoxTest.java": {
+    "mtime": 1784349130.7766979,
+    "seen": 1797332755.285834,
+    "ast_hash": "b0488058ffc515c6b7833ad129e35dc9",
+    "semantic_hash": "b0488058ffc515c6b7833ad129e35dc9"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/HeadsetMediaButtonControllerInstrumentedTest.kt": {
+    "mtime": 1792924950.9561925,
+    "seen": 1797332755.285836,
+    "ast_hash": "df42f8f17c5b7c0eb6992904d432f4ac",
+    "semantic_hash": "df42f8f17c5b7c0eb6992904d432f4ac"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/QuickTextCaptureInstrumentedTest.kt": {
+    "mtime": 1797088938.3692288,
+    "seen": 1797332755.2858372,
+    "ast_hash": "d97d5c964a4375e02083a0af0d602f14",
+    "semantic_hash": "d97d5c964a4375e02083a0af0d602f14"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/UserInitiatedModelDownloadJobServiceInstrumentedTest.kt": {
+    "mtime": 1794049771.3760998,
+    "seen": 1797332755.2858381,
+    "ast_hash": "7c81c0dad07a604f6f3230dfc896b467",
+    "semantic_hash": "7c81c0dad07a604f6f3230dfc896b467"
+  },
+  "app/src/androidTest/java/com/meharaj/contextengine/WidgetVoiceCaptureInstrumentedTest.kt": {
+    "mtime": 1798787611.060915,
+    "seen": 1798806107.90195,
+    "ast_hash": "b3ff17e349660c7aa6beb50046ddfd03",
+    "semantic_hash": "b3ff17e349660c7aa6beb50046ddfd03"
+  },
+  "app/src/main/java/com/meharaj/contextengine/ActiveRecordingService.kt": {
+    "mtime": 1797081957.6033401,
+    "seen": 1797332755.2858398,
+    "ast_hash": "723c5268288363e4fa9acc3c37d85ded",
+    "semantic_hash": "723c5268288363e4fa9acc3c37d85ded"
+  },
+  "app/src/main/java/com/meharaj/contextengine/AudioInputRouter.kt": {
+    "mtime": 1793175951.617969,
+    "seen": 1797332755.285841,
+    "ast_hash": "d37ae059340d74b9014ceb41bfc7325e",
+    "semantic_hash": "d37ae059340d74b9014ceb41bfc7325e"
+  },
+  "app/src/main/java/com/meharaj/contextengine/AudioPlayerModule.kt": {
+    "mtime": 1781098539.0243642,
+    "seen": 1797332755.285842,
+    "ast_hash": "73ac8470747a6933abc5c8888258bcf4",
+    "semantic_hash": "73ac8470747a6933abc5c8888258bcf4"
+  },
+  "app/src/main/java/com/meharaj/contextengine/AutomaticReminderModule.kt": {
+    "mtime": 1793433792.0214999,
+    "seen": 1797332755.285843,
+    "ast_hash": "545eff1fdd23f19c620b35d4612ea160",
+    "semantic_hash": "545eff1fdd23f19c620b35d4612ea160"
+  },
+  "app/src/main/java/com/meharaj/contextengine/AutomaticReminderReceiver.kt": {
+    "mtime": 1793433792.0239804,
+    "seen": 1797332755.2858438,
+    "ast_hash": "711d4f55fd9f339c2aa6ad15437c3d4b",
+    "semantic_hash": "711d4f55fd9f339c2aa6ad15437c3d4b"
+  },
+  "app/src/main/java/com/meharaj/contextengine/AutomaticReminderScheduler.kt": {
+    "mtime": 1793434842.6747575,
+    "seen": 1797332755.285845,
+    "ast_hash": "3371a82915f1e8dbe5bf68f7f9a71d33",
+    "semantic_hash": "3371a82915f1e8dbe5bf68f7f9a71d33"
+  },
+  "app/src/main/java/com/meharaj/contextengine/BackgroundSynthesisModule.kt": {
+    "mtime": 1794049512.9001343,
+    "seen": 1797332755.285846,
+    "ast_hash": "2aab8f3f08da7e0d987f7330d2a83ffe",
+    "semantic_hash": "2aab8f3f08da7e0d987f7330d2a83ffe"
+  },
+  "app/src/main/java/com/meharaj/contextengine/BackgroundSynthesisReadiness.kt": {
+    "mtime": 1793531942.2174752,
+    "seen": 1797332755.285847,
+    "ast_hash": "de36d64e53946e346a77b0948464c5a3",
+    "semantic_hash": "de36d64e53946e346a77b0948464c5a3"
+  },
+  "app/src/main/java/com/meharaj/contextengine/BackgroundSynthesisTaskRunner.kt": {
+    "mtime": 1794049407.602866,
+    "seen": 1797332755.2858481,
+    "ast_hash": "1d3c4fce5e8fc16739eb5271cdfdee4b",
+    "semantic_hash": "1d3c4fce5e8fc16739eb5271cdfdee4b"
+  },
+  "app/src/main/java/com/meharaj/contextengine/BackgroundSynthesisTaskSession.kt": {
+    "mtime": 1793992127.801355,
+    "seen": 1797332755.28585,
+    "ast_hash": "28316e3b14a1ffccd97a02e58bd36e85",
+    "semantic_hash": "28316e3b14a1ffccd97a02e58bd36e85"
+  },
+  "app/src/main/java/com/meharaj/contextengine/BackgroundSynthesisWorker.kt": {
+    "mtime": 1798628335.5309424,
+    "seen": 1798806107.902624,
+    "ast_hash": "a35b8e3174ca2429d0b742aa6f1a5d37",
+    "semantic_hash": "a35b8e3174ca2429d0b742aa6f1a5d37"
+  },
+  "app/src/main/java/com/meharaj/contextengine/CapturePreferences.kt": {
+    "mtime": 1793863559.5207796,
+    "seen": 1797332755.285852,
+    "ast_hash": "6ad09c3fb4d17e3b3abb378228077dae",
+    "semantic_hash": "6ad09c3fb4d17e3b3abb378228077dae"
+  },
+  "app/src/main/java/com/meharaj/contextengine/ContextEnginePackage.kt": {
+    "mtime": 1797088938.3701189,
+    "seen": 1797332755.285853,
+    "ast_hash": "2ccf833297bac8e84dcf33eab43e164c",
+    "semantic_hash": "2ccf833297bac8e84dcf33eab43e164c"
+  },
+  "app/src/main/java/com/meharaj/contextengine/EventEmitter.kt": {
+    "mtime": 1798787790.7912729,
+    "seen": 1798806107.902726,
+    "ast_hash": "8b7f83d67abee357398622d4ecc11e15",
+    "semantic_hash": "8b7f83d67abee357398622d4ecc11e15"
+  },
+  "app/src/main/java/com/meharaj/contextengine/HeadsetMediaButtonController.kt": {
+    "mtime": 1792924950.9600883,
+    "seen": 1797332755.285855,
+    "ast_hash": "f48317aadbd3638e5b25568a2d1d6d41",
+    "semantic_hash": "f48317aadbd3638e5b25568a2d1d6d41"
+  },
+  "app/src/main/java/com/meharaj/contextengine/HeadsetMediaButtonReceiver.kt": {
+    "mtime": 1792924950.9605205,
+    "seen": 1797332755.285856,
+    "ast_hash": "a72463cdf3ad51d0960b594516d517ea",
+    "semantic_hash": "a72463cdf3ad51d0960b594516d517ea"
+  },
+  "app/src/main/java/com/meharaj/contextengine/HeadsetTriplePressGate.kt": {
+    "mtime": 1792924950.9608774,
+    "seen": 1797332755.285857,
+    "ast_hash": "89a7fe0ca31454c791b1bd86ae2918b1",
+    "semantic_hash": "89a7fe0ca31454c791b1bd86ae2918b1"
+  },
+  "app/src/main/java/com/meharaj/contextengine/IncomingShareOutbox.kt": {
+    "mtime": 1797088938.3712957,
+    "seen": 1797332755.2858582,
+    "ast_hash": "4233c3e2f8857f2503468c202d7b725b",
+    "semantic_hash": "4233c3e2f8857f2503468c202d7b725b"
+  },
+  "app/src/main/java/com/meharaj/contextengine/LiteRtModule.kt": {
+    "mtime": 1798800750.1583982,
+    "seen": 1798806107.902922,
+    "ast_hash": "5f0731305b4012e52cd2eb7693d52a9d",
+    "semantic_hash": "5f0731305b4012e52cd2eb7693d52a9d"
+  },
+  "app/src/main/java/com/meharaj/contextengine/LockScreenCaptureService.kt": {
+    "mtime": 1792924950.96159,
+    "seen": 1797332755.28586,
+    "ast_hash": "6932a948ac6f8a58b317095de54fbb8d",
+    "semantic_hash": "6932a948ac6f8a58b317095de54fbb8d"
+  },
+  "app/src/main/java/com/meharaj/contextengine/MainActivity.kt": {
+    "mtime": 1798786790.468235,
+    "seen": 1798806107.902973,
+    "ast_hash": "92e624729608530c0c18af81cad6dddb",
+    "semantic_hash": "92e624729608530c0c18af81cad6dddb"
+  },
+  "app/src/main/java/com/meharaj/contextengine/MainApplication.kt": {
+    "mtime": 1781098539.0262454,
+    "seen": 1797332755.285862,
+    "ast_hash": "e97e13f37b00e8906d9f451d45e67f29",
+    "semantic_hash": "e97e13f37b00e8906d9f451d45e67f29"
+  },
+  "app/src/main/java/com/meharaj/contextengine/QuickCaptureActivity.kt": {
+    "mtime": 1793991990.7459698,
+    "seen": 1797332755.285863,
+    "ast_hash": "82d59cf30e4c000f031c30cc14bffc20",
+    "semantic_hash": "82d59cf30e4c000f031c30cc14bffc20"
+  },
+  "app/src/main/java/com/meharaj/contextengine/QuickCaptureWidgetActionReceiver.kt": {
+    "mtime": 1797081957.6059523,
+    "seen": 1797332755.2858639,
+    "ast_hash": "21ba08a1d5597ec2ccfa86151a844de6",
+    "semantic_hash": "21ba08a1d5597ec2ccfa86151a844de6"
+  },
+  "app/src/main/java/com/meharaj/contextengine/QuickCaptureWidgetProvider.kt": {
+    "mtime": 1793431377.6112692,
+    "seen": 1797332755.285865,
+    "ast_hash": "d84a5de76f70eeab227a14e9160e8ded",
+    "semantic_hash": "d84a5de76f70eeab227a14e9160e8ded"
+  },
+  "app/src/main/java/com/meharaj/contextengine/QuickTextCaptureReceiver.kt": {
+    "mtime": 1793991990.7471511,
+    "seen": 1797332755.285866,
+    "ast_hash": "c4fe9712b66aa9b7da9515a0fbf4320a",
+    "semantic_hash": "c4fe9712b66aa9b7da9515a0fbf4320a"
+  },
+  "app/src/main/java/com/meharaj/contextengine/QuickTextOutbox.kt": {
+    "mtime": 1793434190.04194,
+    "seen": 1797332755.285867,
+    "ast_hash": "a39ff54bedde1d3d2b3315af49c54287",
+    "semantic_hash": "a39ff54bedde1d3d2b3315af49c54287"
+  },
+  "app/src/main/java/com/meharaj/contextengine/UserInitiatedModelDownloadJobService.kt": {
+    "mtime": 1794075515.526703,
+    "seen": 1797332755.285868,
+    "ast_hash": "69abc3c8613466335005466bc4b8ee11",
+    "semantic_hash": "69abc3c8613466335005466bc4b8ee11"
+  },
+  "app/src/main/java/com/meharaj/contextengine/VoiceFilePickerModule.kt": {
+    "mtime": 1797088938.3723445,
+    "seen": 1797332755.2858691,
+    "ast_hash": "3ec9d659f6bd9d940624b2f810347223",
+    "semantic_hash": "3ec9d659f6bd9d940624b2f810347223"
+  },
+  "app/src/main/java/com/meharaj/contextengine/WakeWordSpotterModule.kt": {
+    "mtime": 1797088938.3726652,
+    "seen": 1797332755.28587,
+    "ast_hash": "7da66f02b6d6a41b3fe966ee275d9115",
+    "semantic_hash": "7da66f02b6d6a41b3fe966ee275d9115"
+  },
+  "app/src/main/java/com/meharaj/contextengine/WidgetVoiceCaptureService.kt": {
+    "mtime": 1798787828.9634244,
+    "seen": 1798806107.903548,
+    "ast_hash": "6d9ffb509b36d2b353ec9fc383626e91",
+    "semantic_hash": "6d9ffb509b36d2b353ec9fc383626e91"
+  },
+  "app/src/test/java/com/meharaj/contextengine/BackgroundSynthesisReadinessTest.kt": {
+    "mtime": 1793532042.1867485,
+    "seen": 1797332755.2858722,
+    "ast_hash": "e6dfb0c46136043964ec1ae84d541c50",
+    "semantic_hash": "e6dfb0c46136043964ec1ae84d541c50"
+  },
+  "app/src/test/java/com/meharaj/contextengine/BackgroundSynthesisTaskSessionTest.kt": {
+    "mtime": 1793992127.8025563,
+    "seen": 1797332755.285874,
+    "ast_hash": "b99407ad1bccc912165ea9bcdb246de6",
+    "semantic_hash": "b99407ad1bccc912165ea9bcdb246de6"
+  },
+  "app/src/test/java/com/meharaj/contextengine/HeadsetTriplePressGateTest.kt": {
+    "mtime": 1792924950.9741392,
+    "seen": 1797332755.2858748,
+    "ast_hash": "0c1a7c034b2ef0868dadfbdfe700d641",
+    "semantic_hash": "0c1a7c034b2ef0868dadfbdfe700d641"
+  },
+  "app/src/test/java/com/meharaj/contextengine/LiteRtResponseTest.kt": {
+    "mtime": 1798800756.680738,
+    "seen": 1798806107.903699,
+    "ast_hash": "5b3e401720bad0f3b757d1134ca0f34f",
+    "semantic_hash": "5b3e401720bad0f3b757d1134ca0f34f"
+  },
+  "app/src/test/java/com/meharaj/contextengine/VoiceImportFileTest.kt": {
+    "mtime": 1797088938.3738768,
+    "seen": 1797332755.285877,
+    "ast_hash": "c7fa8fb4d6ba4cbd7d31715c9004cc15",
+    "semantic_hash": "c7fa8fb4d6ba4cbd7d31715c9004cc15"
+  },
+  "build.gradle": {
+    "mtime": 1797088938.374461,
+    "seen": 1797332755.285878,
+    "ast_hash": "6fb59dbae5ec837c86a66e5afc7ab26f",
+    "semantic_hash": "6fb59dbae5ec837c86a66e5afc7ab26f"
+  },
+  "gradlew": {
+    "mtime": 1773769390.5655506,
+    "seen": 1797332755.2858791,
+    "ast_hash": "266606e78242737ef3da02a80ea0564d",
+    "semantic_hash": "266606e78242737ef3da02a80ea0564d"
+  },
+  "settings.gradle": {
+    "mtime": 1784353520.1048877,
+    "seen": 1797332755.28588,
+    "ast_hash": "d9ba7a2e479c2f5773feb1648d7eaac8",
+    "semantic_hash": "d9ba7a2e479c2f5773feb1648d7eaac8"
+  },
+  "app/info.md": {
+    "mtime": 1797328125.4602559,
+    "seen": 1797332755.285881,
+    "ast_hash": "82c360e577e52d3633ae71ed1901a5c6",
+    "semantic_hash": "82c360e577e52d3633ae71ed1901a5c6"
+  },
+  "app/src/androidTest/info.md": {
+    "mtime": 1797081957.6010413,
+    "seen": 1797332755.285882,
+    "ast_hash": "5e61d14a1dacf197bb5879ae91a5c336",
+    "semantic_hash": "5e61d14a1dacf197bb5879ae91a5c336"
+  },
+  "app/src/main/assets/info.md": {
+    "mtime": 1793458776.724332,
+    "seen": 1797332755.285883,
+    "ast_hash": "acf21b5313694e1d3db0f09908ff889b",
+    "semantic_hash": "acf21b5313694e1d3db0f09908ff889b"
+  },
+  "app/src/main/info.md": {
+    "mtime": 1797094502.982673,
+    "seen": 1797332755.285884,
+    "ast_hash": "6d17f50f7af140ddeb28a88156730026",
+    "semantic_hash": "6d17f50f7af140ddeb28a88156730026"
+  },
+  "app/src/main/java/com/meharaj/contextengine/info.md": {
+    "mtime": 1797094502.9841332,
+    "seen": 1797332755.2858849,
+    "ast_hash": "25957dcb43eed64e61d3c06193affc44",
+    "semantic_hash": "25957dcb43eed64e61d3c06193affc44"
+  },
+  "app/src/main/res/info.md": {
+    "mtime": 1797328125.4609342,
+    "seen": 1797332755.285886,
+    "ast_hash": "c6baac15d0f6f9af8b132c2528982e6d",
+    "semantic_hash": "c6baac15d0f6f9af8b132c2528982e6d"
+  },
+  "build_log.txt": {
+    "mtime": 1774115729.9343123,
+    "seen": 1797332755.285887,
+    "ast_hash": "e17c4626784c2fdd615683503227fc0c",
+    "semantic_hash": "e17c4626784c2fdd615683503227fc0c"
+  },
+  "gradle/info.md": {
+    "mtime": 1779819307.067805,
+    "seen": 1797332755.285888,
+    "ast_hash": "c575ecf6742906ed418d9c64a9e976f3",
+    "semantic_hash": "c575ecf6742906ed418d9c64a9e976f3"
+  },
+  "gradle/wrapper/info.md": {
+    "mtime": 1779819307.1420715,
+    "seen": 1797332755.285889,
+    "ast_hash": "a186046759355b40c6457f29cf46fbea",
+    "semantic_hash": "a186046759355b40c6457f29cf46fbea"
+  },
+  "info.md": {
+    "mtime": 1797081957.6073213,
+    "seen": 1797332755.28589,
+    "ast_hash": "7d938b85a7fd95a91a08194a6111f09f",
+    "semantic_hash": "7d938b85a7fd95a91a08194a6111f09f"
+  },
+  "app/src/main/res/ic_launcher.png": {
+    "mtime": 1792924950.966304,
+    "seen": 1797332755.285891,
+    "ast_hash": "8f3f60c8da1c6025ad490cf37c71a62f",
+    "semantic_hash": "8f3f60c8da1c6025ad490cf37c71a62f"
+  },
+  "store-assets/play-store-icon-512.png": {
+    "mtime": 1792924950.9824557,
+    "seen": 1797332755.285892,
+    "ast_hash": "d984f3e8f10fc477779eb4bedba89189",
+    "semantic_hash": "d984f3e8f10fc477779eb4bedba89189"
+  },
+  "store-assets/proposed-daily-notes/01-widget-voice-capture.svg": {
+    "mtime": 1793434225.341287,
+    "seen": 1797332755.2858932,
+    "ast_hash": "683c7845b66128f0faea1ec631eac8d5",
+    "semantic_hash": "683c7845b66128f0faea1ec631eac8d5"
+  },
+  "store-assets/proposed-daily-notes/02-background-recording.svg": {
+    "mtime": 1793433838.8919227,
+    "seen": 1797332755.285894,
+    "ast_hash": "d6a99aa4feeba61eee2a35c172130528",
+    "semantic_hash": "d6a99aa4feeba61eee2a35c172130528"
+  },
+  "store-assets/proposed-daily-notes/03-on-device-topic-organization.svg": {
+    "mtime": 1793434034.7312648,
+    "seen": 1797332755.2858949,
+    "ast_hash": "e16f58534433b4397132b4606adf1c35",
+    "semantic_hash": "e16f58534433b4397132b4606adf1c35"
+  },
+  "store-assets/proposed-daily-notes/04-daily-notes-privacy.svg": {
+    "mtime": 1793434034.731426,
+    "seen": 1797332755.2858958,
+    "ast_hash": "53aded74ff2cb88fece7647e135e090e",
+    "semantic_hash": "53aded74ff2cb88fece7647e135e090e"
+  },
+  "store-assets/proposed-daily-notes/recording-stop-notification-card.jpg": {
+    "mtime": 1793429223.3006268,
+    "seen": 1797332755.285897,
+    "ast_hash": "a68cbafdf6ba31a6a189cb315a7060bb",
+    "semantic_hash": "a68cbafdf6ba31a6a189cb315a7060bb"
+  },
+  "store-assets/proposed-daily-notes/recording-stop-notification.jpg": {
+    "mtime": 1793429095.0751843,
+    "seen": 1797332755.285898,
+    "ast_hash": "ade3a85306cce09b2e2d2bea2435e2b7",
+    "semantic_hash": "ade3a85306cce09b2e2d2bea2435e2b7"
+  },
+  "store-assets/proposed-daily-notes/widget-home-screen.jpg": {
+    "mtime": 1793429095.0707972,
+    "seen": 1797332755.285899,
+    "ast_hash": "709e9852ffa82c4a18fe5b228270973a",
+    "semantic_hash": "709e9852ffa82c4a18fe5b228270973a"
+  },
+  "store-assets/screenshots/phone-01-organized-topic-home.jpg": {
+    "mtime": 1793376596.3031945,
+    "seen": 1797332755.2859,
+    "ast_hash": "927bb29e8c6d2aa4bcbce42589ce4420",
+    "semantic_hash": "927bb29e8c6d2aa4bcbce42589ce4420"
+  },
+  "store-assets/screenshots/phone-02-topic-details.jpg": {
+    "mtime": 1793376453.3293774,
+    "seen": 1797332755.285901,
+    "ast_hash": "9b84dde41e19012575aceca03022d685",
+    "semantic_hash": "9b84dde41e19012575aceca03022d685"
+  },
+  "app/src/androidTest/assets/jfk-retained.wav": {
+    "mtime": 1793561223.4396312,
+    "seen": 1797332755.285902,
+    "ast_hash": "c8107f695130d25ababc602d16015753",
+    "semantic_hash": "c8107f695130d25ababc602d16015753"
+  },
+  "app/src/test/java/com/meharaj/contextengine/WidgetCaptureFinalizationTest.kt": {
+    "mtime": 1798787726.7565186,
+    "seen": 1798806107.90375,
+    "ast_hash": "b6714d9601c8183fbc4b7c37411b783a",
+    "semantic_hash": "b6714d9601c8183fbc4b7c37411b783a"
+  }
+}

@@ -1,5 +1,10 @@
 jest.mock('react-native', () => ({
-  NativeModules: { EventEmitter: { startActiveRecordingService: jest.fn(), stopActiveRecordingService: jest.fn() } },
+  NativeModules: { EventEmitter: {
+    startActiveRecordingService: jest.fn(),
+    stopActiveRecordingService: jest.fn(),
+    beginWidgetAudioRecovery: jest.fn(async () => true),
+    endWidgetAudioRecovery: jest.fn(async () => undefined),
+  } },
   Platform: { OS: 'ios' },
 }));
 
@@ -67,6 +72,8 @@ describe('AudioEngineImpl.stopRecording', () => {
     (RNFS.unlink as jest.Mock).mockResolvedValue(undefined);
     (NativeModules.EventEmitter.startActiveRecordingService as jest.Mock).mockResolvedValue(undefined);
     (NativeModules.EventEmitter.stopActiveRecordingService as jest.Mock).mockResolvedValue(undefined);
+    (NativeModules.EventEmitter.beginWidgetAudioRecovery as jest.Mock).mockResolvedValue(true);
+    (NativeModules.EventEmitter.endWidgetAudioRecovery as jest.Mock).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -86,6 +93,22 @@ describe('AudioEngineImpl.stopRecording', () => {
     expect(readiness.wakeWordReady).toBe(true);
     expect(isAvailable).toHaveBeenCalledTimes(1);
     expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('does not inspect or delete interrupted captures while an Android widget owns recording', async () => {
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    (NativeModules.EventEmitter.beginWidgetAudioRecovery as jest.Mock).mockResolvedValue(false);
+    const engine = new AudioEngineImpl();
+    const onRetained = jest.fn(async () => undefined);
+    try {
+      await expect(engine.recoverInterruptedRecordings(onRetained)).resolves.toBe(0);
+      expect(RNFS.readDir).not.toHaveBeenCalled();
+      expect(onRetained).not.toHaveBeenCalled();
+      expect(NativeModules.EventEmitter.endWidgetAudioRecovery).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+    }
   });
 
   it('writes only post-trigger PCM when promoting a wake-word capture', async () => {
@@ -270,7 +293,8 @@ describe('AudioEngineImpl.stopRecording', () => {
       finalize: jest.fn(async () => { events.push('wav-finalized'); }),
     }));
 
-    const engine = new AudioEngineImpl();
+    const engine = new AudioEngineImpl() as any;
+    engine.whisperContext = { release: jest.fn(async () => undefined) };
     jest.spyOn(engine, 'transcribeFile').mockImplementation(async () => {
       events.push('transcribe');
       return { text: 'final transcript' };
@@ -690,9 +714,7 @@ describe('AudioEngineImpl.stopRecording', () => {
     expect(RNFS.moveFile).toHaveBeenCalledWith('/tmp/capture.wav', result.audioFilePath);
   });
 
-  it('reinitializes whisper lazily before starting a new recording when context was released', async () => {
-    const initializedContext = { release: jest.fn(async () => undefined) };
-    (initWhisper as jest.Mock).mockResolvedValue(initializedContext);
+  it('starts and retains a recording while Whisper is unavailable', async () => {
     const engine = new AudioEngineImpl() as any;
     const wavInitialize = jest.fn(async () => undefined);
     const audioInitialize = jest.fn(async () => undefined);
@@ -720,10 +742,55 @@ describe('AudioEngineImpl.stopRecording', () => {
 
     await engine.startRecording();
 
-    expect(initWhisper).toHaveBeenCalled();
+    expect(initWhisper).not.toHaveBeenCalled();
     expect(wavInitialize).toHaveBeenCalledTimes(1);
     expect(audioInitialize).toHaveBeenCalledTimes(1);
     expect(audioStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('reinitializes Whisper at transcription time after the prior capture released its context', async () => {
+    const transcribe = jest.fn(() => ({
+      promise: Promise.resolve({ result: 'second recording transcript', segments: [], language: 'en' }),
+    }));
+    (initWhisper as jest.Mock).mockResolvedValue({
+      release: jest.fn(async () => undefined),
+      transcribe,
+    });
+    const engine = new AudioEngineImpl() as any;
+    engine.whisperContext = null;
+
+    await expect(engine.transcribeFile('/tmp/capture.wav')).resolves.toEqual({
+      text: 'second recording transcript',
+    });
+
+    expect(initWhisper).toHaveBeenCalledTimes(1);
+    expect(transcribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns retained audio without blocking on an unavailable Whisper model', async () => {
+    const engine = new AudioEngineImpl() as any;
+    const onAudioRetained = jest.fn(async () => undefined);
+    const transcribeSpy = jest.spyOn(engine, 'transcribeFile');
+    (RNFS.exists as jest.Mock).mockResolvedValue(false);
+    engine.whisperContext = null;
+    engine.isRecording = true;
+    engine.currentAudioFilePath = '/tmp/capture.wav';
+    engine.currentAudioStream = {
+      stop: jest.fn(async () => undefined),
+      release: jest.fn(async () => undefined),
+    };
+    engine.currentWavWriter = { finalize: jest.fn(async () => undefined) };
+
+    const result = await engine.stopRecording(onAudioRetained);
+
+    expect(result).toEqual({
+      text: '',
+      error: 'Whisper model is not ready',
+      audioFilePath: expect.stringMatching(/^\/documents\/retained-audio\/contextengine-retained-.+\.wav$/),
+    });
+    expect(onAudioRetained).toHaveBeenCalledTimes(1);
+    expect(transcribeSpy).toHaveBeenCalledWith(result.audioFilePath);
+    expect(initWhisper).not.toHaveBeenCalled();
   });
 
   it('normalizes repeated file transcription output', async () => {
@@ -755,6 +822,28 @@ describe('AudioEngineImpl.stopRecording', () => {
         bestOf: 1,
       }),
     );
+  });
+
+  it('stops a transcription that exceeds five minutes and preserves it for retry', async () => {
+    let resolveTranscription!: (value: { result: string; segments: never[]; language: string; isAborted: boolean }) => void;
+    const pendingTranscription = new Promise<{ result: string; segments: never[]; language: string; isAborted: boolean }>(resolve => {
+      resolveTranscription = resolve;
+    });
+    const stop = jest.fn(async () => {
+      resolveTranscription({ result: '', segments: [], language: 'en', isAborted: true });
+    });
+    const transcribe = jest.fn(() => ({
+      promise: pendingTranscription,
+      stop,
+    }));
+    const engine = new AudioEngineImpl() as any;
+    engine.whisperContext = { transcribe };
+
+    const transcription = engine.transcribeFile('/tmp/capture.wav');
+    await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
+
+    await expect(transcription).resolves.toEqual({ text: '', error: 'Transcription timed out' });
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   it('reinitializes a lost native Whisper context and retries once', async () => {

@@ -24,6 +24,7 @@ export interface SynthesisModelDescriptor {
 }
 
 export const SENSIBLE_DEFAULT_MODEL_ID = 'gemma3-1b-it';
+export const getModelPromptReserve = () => 384;
 
 export const SYNTHESIS_MODEL_CATALOG: SynthesisModelDescriptor[] = [
   {

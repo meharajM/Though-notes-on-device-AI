@@ -68,7 +68,7 @@ describe('ImportScreen draft revisions', () => {
     });
     ReactTestRenderer.act(() => {
       renderer = ReactTestRenderer.create(
-        <ImportScreen pendingSharedContent={{ id: 'shared-pending', text: 'Current shared draft' }} />,
+        <ImportScreen active={false} pendingSharedContent={{ id: 'shared-pending', text: 'Current shared draft' }} />,
       );
     });
     expect(input('import_text_input').props.value).toBe('Current shared draft');
@@ -204,7 +204,7 @@ describe('ImportScreen draft revisions', () => {
 
     ReactTestRenderer.act(() => {
       renderer = ReactTestRenderer.create(
-        <ImportScreen pendingSharedContent={shared} onSharedContentSaved={onSharedContentSaved} />,
+        <ImportScreen active={false} pendingSharedContent={shared} onSharedContentSaved={onSharedContentSaved} />,
       );
     });
     expect(input('import_text_input').props.value).toBe(shared.text);
@@ -226,15 +226,15 @@ describe('ImportScreen draft revisions', () => {
     expect(renderer.root.findAllByProps({ children: "Couldn't save your note. Please try again." })).toHaveLength(0);
   });
 
-  it('automatically files and acknowledges a shared reply when local AI is ready', async () => {
+  it('saves and acknowledges a shared reply when local AI is unavailable', async () => {
     const shared = { id: 'shared-auto-123', text: 'The assistant response with next steps' };
     const autoFileSharedContent = jest.fn(async () => true);
     const onSharedContentSaved = jest.fn(async () => true);
     const queueImportedThought = jest.fn(async () => 'unexpected-manual-save');
     useAppStore.setState({
-      selectedModelInstalled: true,
+      selectedModelInstalled: false,
       selectedModelDownloading: false,
-      liteRtEnabled: true,
+      liteRtEnabled: false,
       autoFileSharedContent,
       queueImportedThought,
     });
@@ -254,6 +254,31 @@ describe('ImportScreen draft revisions', () => {
     expect(onSharedContentSaved).toHaveBeenCalledWith(shared.id);
     expect(queueImportedThought).not.toHaveBeenCalled();
     expect(renderer.root.findAllByProps({ testID: 'import_submit_button' })).toHaveLength(0);
+  });
+
+  it('leaves an unavailable share available for review when Inbox persistence fails', async () => {
+    const shared = { id: 'shared-unsaved-123', text: 'A note to keep' };
+    const autoFileSharedContent = jest.fn(async () => false);
+    const onSharedContentSaved = jest.fn(async () => true);
+    useAppStore.setState({
+      selectedModelInstalled: false,
+      selectedModelDownloading: false,
+      liteRtEnabled: false,
+      autoFileSharedContent,
+    });
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ImportScreen appReady pendingSharedContent={shared} onSharedContentSaved={onSharedContentSaved} />,
+      );
+      await new Promise(resolve => setImmediate(resolve));
+      await new Promise(resolve => setImmediate(resolve));
+    });
+
+    expect(autoFileSharedContent).toHaveBeenCalledWith(shared.text, shared.id);
+    expect(onSharedContentSaved).not.toHaveBeenCalled();
+    expect(input('import_text_input').props.value).toBe(shared.text);
+    expect(button('import_analyze_button')).toBeTruthy();
   });
 
   it('saves assistant text to Inbox before acknowledging it when local AI is unavailable', async () => {

@@ -253,7 +253,7 @@ describe('AppShell persisted note editing', () => {
     expect(renderer.root.findAllByProps({ testID: 'import_submit_button' }).length).toBeGreaterThan(0);
   });
 
-  it('waits for the native keyboard hide event after Done is pressed', async () => {
+  it('shows Done as the keyboard opens and hides it when dismissal is requested', async () => {
     const listeners = new Map<string, (event?: any) => void>();
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((event, listener) => {
@@ -270,20 +270,16 @@ describe('AppShell persisted note editing', () => {
     };
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     await fireKeyboardEvent(showEvent, { endCoordinates: { height: 300 } });
-    if (Platform.OS === 'ios') {
-      expect(renderer.root.findAllByProps({ testID: 'keyboard_done_button' })).toHaveLength(0);
-      await fireKeyboardEvent('keyboardDidShow', { endCoordinates: { height: 300 } });
-    }
     expect(renderer.root.findByProps({ testID: 'keyboard_done_button' })).toBeDefined();
 
     await ReactTestRenderer.act(async () => {
       renderer.root.findByProps({ testID: 'keyboard_done_button' }).props.onPress();
     });
     expect(dismiss).toHaveBeenCalledTimes(1);
-    expect(renderer.root.findByProps({ testID: 'keyboard_done_button' })).toBeDefined();
+    expect(renderer.root.findAllByProps({ testID: 'keyboard_done_button' }).length).toBeGreaterThan(0);
 
     await fireKeyboardEvent('keyboardWillHide');
-    expect(renderer.root.findByProps({ testID: 'keyboard_done_button' })).toBeDefined();
+    expect(renderer.root.findAllByProps({ testID: 'keyboard_done_button' })).toHaveLength(0);
 
     await fireKeyboardEvent('keyboardDidHide');
     expect(renderer.root.findAllByProps({ testID: 'keyboard_done_button' })).toHaveLength(0);
@@ -335,7 +331,7 @@ describe('AppShell persisted note editing', () => {
   });
 
   it.each([false, true])('edits a blocked first Waiting note (clarification=%s) through the real selector and screen', async clarification => {
-    const updateQueuedThought = jest.fn(() => true);
+    const updateQueuedThought = jest.fn(async () => true);
     const job = {
       id: 'pending-job', noteId: 'pending-note', transcript: 'Editable pending text',
       timestamp: '2026-10-24T10:00:00.000Z', attempts: 0, kind: 'text' as const,
@@ -451,7 +447,7 @@ describe('AppShell persisted note editing', () => {
         setCaptureSetting: jest.fn(),
         queueJobs: [],
         removeQueuedThought: jest.fn(),
-        updateQueuedThought: jest.fn(() => true),
+        updateQueuedThought: jest.fn(async () => true),
         queueInboxForSynthesis: jest.fn(async () => 0),
         setStatus: jest.fn(),
         loadContext,
@@ -550,7 +546,7 @@ describe('AppShell persisted note editing', () => {
         setCaptureSetting: jest.fn(),
         queueJobs: [],
         removeQueuedThought: jest.fn(),
-        updateQueuedThought: jest.fn(() => true),
+        updateQueuedThought: jest.fn(async () => true),
         queueInboxForSynthesis: jest.fn(async () => 0),
         setStatus: jest.fn(),
         loadContext,
@@ -709,7 +705,7 @@ describe('AppShell persisted note editing', () => {
         setCaptureSetting: jest.fn(),
         queueJobs: [],
         removeQueuedThought: jest.fn(),
-        updateQueuedThought: jest.fn(() => true),
+        updateQueuedThought: jest.fn(async () => true),
         queueInboxForSynthesis: jest.fn(async () => 0),
         deleteRetainedAudioFromNote: jest.fn(async () => true),
         deleteUnsynthesizedNote,

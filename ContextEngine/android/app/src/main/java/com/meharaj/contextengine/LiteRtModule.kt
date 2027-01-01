@@ -223,13 +223,14 @@ class LiteRtModule(reactContext: ReactApplicationContext) :
                 try {
                     liteRtState = "synthesizing"
 
+                    val task = input.getString("task") ?: "summary"
+                    val existingTopics = if (input.hasKey("existingTopics")) {
+                        val arr = input.getArray("existingTopics")
+                        (0 until (arr?.size() ?: 0)).mapNotNull { arr?.getString(it) }
+                    } else emptyList()
                     val prompt = if (input.hasKey("prompt") && !input.getString("prompt").isNullOrBlank()) {
                         input.getString("prompt")!!
                     } else {
-                        val existingTopics = if (input.hasKey("existingTopics")) {
-                            val arr = input.getArray("existingTopics")
-                            (0 until (arr?.size() ?: 0)).mapNotNull { arr?.getString(it) }
-                        } else emptyList()
                         buildSynthesisPrompt(transcript, existingTopics)
                     }
 
@@ -237,15 +238,28 @@ class LiteRtModule(reactContext: ReactApplicationContext) :
                         systemInstruction = Contents.of(SYSTEM_INSTRUCTION),
                         samplerConfig = samplerConfig,
                     )
-                    val result = currentEngine.createConversation(conversationConfig).use { conversation ->
-                        collectLiteRtResponse(
+                    val parsed = currentEngine.createConversation(conversationConfig).use { conversation ->
+                        val result = collectLiteRtResponse(
                             conversation.sendMessageAsync(prompt).map { it.toString() },
                             synthesisTimeoutMs,
                             conversation::cancelProcess,
                         )
+                        val firstParsed = parseSynthesizedThought(result, transcript, task)
+                        if (task == "route" && firstParsed.hasKey("source")) {
+                            val repairResult = collectLiteRtResponse(
+                                conversation.sendMessageAsync(
+                                    "Choose a candidate by ID from the previous message, or NEW if none fits. " +
+                                        "Reply only with T1, T2, and so on, or NEW. Do not return JSON, Markdown, or explanation."
+                                ).map { it.toString() },
+                                synthesisTimeoutMs,
+                                conversation::cancelProcess,
+                            )
+                            parseSynthesizedThought(repairResult, transcript, task)
+                        } else {
+                            firstParsed
+                        }
                     }
 
-                    val parsed = parseSynthesizedThought(result, transcript)
                     liteRtState = "ready"
                     promise.resolve(parsed)
                 } catch (e: Throwable) {
@@ -369,8 +383,17 @@ class LiteRtModule(reactContext: ReactApplicationContext) :
         """.trimIndent()
     }
 
-    private fun parseSynthesizedThought(text: String, transcript: String): WritableMap {
+    private fun parseSynthesizedThought(text: String, transcript: String, task: String): WritableMap {
         val result = Arguments.createMap()
+
+        if (task == "route") {
+            normalizedRouteChoice(text)?.let { choice ->
+                result.putString("topic", choice)
+                result.putString("refinedText", "-")
+                result.putArray("tags", Arguments.createArray())
+                return result
+            }
+        }
 
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
@@ -379,6 +402,7 @@ class LiteRtModule(reactContext: ReactApplicationContext) :
             result.putString("source", "raw-fallback")
             result.putString("topic", "Inbox")
             result.putString("refinedText", transcript)
+            result.putString("fallbackReason", "missing_json_object")
             val tags = Arguments.createArray()
             tags.pushString("litert")
             result.putArray("tags", tags)
@@ -391,7 +415,7 @@ class LiteRtModule(reactContext: ReactApplicationContext) :
             jsonText = jsonText.replace(Regex(",\\s*([}\\]])"), "$1")
             val json = JSONObject(jsonText)
             val topic = json.opt("topic")
-            val refinedText = json.opt("refinedText")
+            val refinedText = synthesisRefinedText(task, json.opt("refinedText"))
             val jsonTags = json.optJSONArray("tags")
             val tagValues = jsonTags?.let { values -> (0 until values.length()).map(values::get) }.orEmpty()
             require(isValidSynthesisPayload(topic, refinedText, tagValues)) { "Incomplete synthesis response" }
@@ -425,10 +449,11 @@ class LiteRtModule(reactContext: ReactApplicationContext) :
                 clarification.putArray("options", options)
                 result.putMap("clarification", clarification)
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             result.putString("source", "raw-fallback")
             result.putString("topic", "Inbox")
             result.putString("refinedText", transcript)
+            result.putString("fallbackReason", synthesisFallbackReason(error))
             val tags = Arguments.createArray()
             tags.pushString("litert")
             result.putArray("tags", tags)
@@ -470,8 +495,27 @@ internal fun isValidSynthesisPayload(topic: Any?, refinedText: Any?, tags: List<
     topic is String && topic.isNotBlank() && refinedText is String && refinedText.isNotBlank() &&
         (tags == null || tags.all { it is String })
 
+internal fun synthesisRefinedText(task: String, refinedText: Any?): Any? =
+    if (task == "route" && (refinedText as? String).isNullOrBlank()) "-" else refinedText
+
+internal fun normalizedRouteChoice(text: String): String? {
+    val choice = text.trim().trim { it in " `\"'.,:;\t\r\n" }
+    return when {
+        choice.equals("NEW", ignoreCase = true) -> "NEW"
+        Regex("^T[1-9][0-9]*$", RegexOption.IGNORE_CASE).matches(choice) -> choice.uppercase()
+        else -> null
+    }
+}
+
 internal fun isValidClarificationFlag(hasFlag: Boolean, flag: Any?, hasClarification: Boolean): Boolean =
     (!hasFlag || flag is Boolean) && (!hasClarification || hasFlag)
+
+internal fun synthesisFallbackReason(error: Exception): String = when {
+    error.message == "Incomplete synthesis response" -> "incomplete_payload"
+    error.message == "Invalid clarification flag" -> "invalid_clarification_flag"
+    error is org.json.JSONException -> "invalid_json"
+    else -> "invalid_response"
+}
 
 internal suspend fun collectLiteRtResponse(
     messages: Flow<String>,

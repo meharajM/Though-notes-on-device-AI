@@ -1,15 +1,15 @@
-# Graph Report - src  (2026-12-30)
+# Graph Report - src  (2027-01-01)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 902 nodes · 2755 edges · 62 communities (33 shown, 29 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 50 edges (avg confidence: 0.85)
+- 916 nodes · 2795 edges · 61 communities (30 shown, 31 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 40 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5dfd5726`
+- Built from commit: `7cefd5f8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -18,41 +18,40 @@
 - Navigation and Preferences
 - Context and Backups
 - Automatic Reminders
-- Import and Headset Capture
+- src/modules/ContextManager Architecture
 - Model Installation
 - Thread and Search Views
-- Retained Audio Recovery
-- Capture UI and Readiness
+- AudioEngineImpl.ts
+- ref_react_native
 - Synthesis Processing Queue
-- App Chrome and Illustrations
-- Audio Engine
-- Settings Diagnostics
+- Icon
+- store.ts
+- ref_react
 - Device Readiness and Models
-- Queue UI and Design Tokens
-- Assistant Shortcuts
-- Audio Setup and Downloads
-- Design System and Branding
-- Store Tests
-- Readiness and Capture Status
-- Model Verification
-- Quick Text Capture
+- QueueJobCard.tsx
+- ImportScreen.tsx
+- AppBootstrap.ts
+- AppBootstrap.test.tsx
+- ReflectionsScreen.tsx
+- appPreferences.ts
+- Button.tsx
 - Voice Import Processing
 - Background Synthesis Scheduling
 - Background Synthesis Tests
 - Release Scope Tests
 - Permission Requests
-- Bootstrap Tests
+- HeadsetTrigger/index.ts
 - Voice File Selection
-- Capture State and Settings
-- Wake Word Buffer
-- Note Editor UI
-- Android Module Loading
+- info.md
+- sampleAudio.ts
+- useIncomingSharedContent.ts
+- AppShell
 - Feature Architecture Docs
-- App and Module Architecture
+- qaFeatureGateWiring.test.ts
 - QA Feature Gate Tests
 - Background Synthesis Module
-- Quick Capture Request Tests
 - iOS Background Synthesis
+- Background Ear Service
 - Text Normalization
 - App Architecture
 - Navigation Architecture
@@ -74,31 +73,30 @@
 - Hook Architecture
 - Shared Architecture
 - Notes Architecture
-- UI Architecture
 
 ## God Nodes (most connected - your core abstractions)
-1. `useAppStore` - 97 edges
+1. `useAppStore` - 91 edges
 2. `ContextManager` - 56 edges
 3. `colors` - 37 edges
 4. `AudioEngineImpl` - 36 edges
-5. `Icon()` - 32 edges
-6. `AppShell()` - 31 edges
-7. `SynthesisService` - 30 edges
+5. `SynthesisService` - 34 edges
+6. `AppShell()` - 32 edges
+7. `Icon()` - 32 edges
 8. `typography` - 30 edges
-9. `spacing` - 28 edges
-10. `ProcessingQueueManager` - 27 edges
+9. `ProcessingQueueManager` - 29 edges
+10. `spacing` - 28 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `QueueThoughtUpdates` --references--> `NoteSourceMetadata`  [EXTRACTED]
+  modules/SynthesisEngine/ProcessingQueueManager.ts → shared/notes/noteTypes.ts
 - `SourceContextReference` --references--> `NoteSourceMetadata`  [EXTRACTED]
   modules/SynthesisEngine/ProcessingQueueManager.ts → shared/notes/noteTypes.ts
 - `toggle()` --indirect_call--> `SwitchRow()`  [INFERRED]
   features/settings/__tests__/AutomaticRemindersSection.test.tsx → shared/components/SwitchRow.tsx
-- `AppState` --references--> `PendingThought`  [EXTRACTED]
-  core/store.ts → modules/SynthesisEngine/ProcessingQueueManager.ts
-- `PendingThought` --references--> `NoteSourceMetadata`  [EXTRACTED]
-  modules/SynthesisEngine/ProcessingQueueManager.ts → shared/notes/noteTypes.ts
-- `QueueJobView` --references--> `SynthesisClarification`  [EXTRACTED]
-  features/queue/queueTypes.ts → modules/SynthesisEngine/runtimes/types.ts
+- `ImportPreview` --references--> `SynthesizedThought`  [EXTRACTED]
+  core/importTypes.ts → modules/SynthesisEngine/runtimes/types.ts
+- `BackupNote` --references--> `NoteSourceMetadata`  [EXTRACTED]
+  modules/ContextManager/index.ts → shared/notes/noteTypes.ts
 
 ## Import Cycles
 - 2-file cycle: `modules/SynthesisEngine/SynthesisService.ts -> modules/SynthesisEngine/index.ts -> modules/SynthesisEngine/SynthesisService.ts`
@@ -109,113 +107,109 @@
 - **App Bootstrap Sequence** — src_app_appbootstrap, src_modules_devicereadiness_info, src_modules_audioengine_info, src_modules_synthesisengine_info [EXTRACTED 0.90]
 - **Core Orchestration Flow** — core_store, src_modules_synthesisengine_info, src_modules_audioengine_info, src_modules_contextmanager_info [EXTRACTED 1.00]
 
-## Communities (62 total, 29 thin omitted)
+## Communities (61 total, 31 thin omitted)
 
 ### Community 0 - "Synthesis Pipeline"
-Cohesion: 0.05
-Nodes (39): formatQueueTime(), selectQueueView(), jobs, MAX_PROMPT_BYTES, MAX_SUMMARY_BYTES, prefix(), splitUtf8(), suffix() (+31 more)
+Cohesion: 0.06
+Nodes (36): syncModelConfig(), audioEngine, MAX_PROMPT_BYTES, MAX_SUMMARY_BYTES, prefix(), splitUtf8(), suffix(), SynthesisEngine (+28 more)
 
 ### Community 1 - "Navigation and Preferences"
-Cohesion: 0.06
-Nodes (45): AppShell(), NoteEditorState, styles, AppRoute, getSharedContentRouteAction(), NavigationItem, primaryNavigationItems, PrimaryRoute (+37 more)
+Cohesion: 0.11
+Nodes (16): AppendThoughtOptions, BackupNote, BackupTopic, ContextManager, hashBackupNote(), isRecord(), LibraryBackup, optionalBackupString() (+8 more)
 
 ### Community 2 - "Context and Backups"
-Cohesion: 0.11
-Nodes (15): AppendThoughtOptions, BackupNote, BackupTopic, ContextManager, hashBackupNote(), isRecord(), LibraryBackup, optionalBackupString() (+7 more)
+Cohesion: 0.09
+Nodes (40): AppShell(), NoteEditorState, styles, AppRoute, getSharedContentRouteAction(), NavigationItem, primaryNavigationItems, PrimaryRoute (+32 more)
 
 ### Community 3 - "Automatic Reminders"
+Cohesion: 0.09
+Nodes (22): styles, DEBUG_QA_CAPABILITIES, PRODUCTION_RELEASE_CAPABILITIES, RELEASE_CAPABILITIES, CaptureComposerContainer(), CaptureComposerView(), refocusInputForQuickCapture(), styles (+14 more)
+
+### Community 4 - "src/modules/ContextManager Architecture"
+Cohesion: 0.09
+Nodes (45): mockHeadset, mockInitializeModels, mockPermission, mockRecoverInterruptedRecordings, mockStartRecording, mockStopRecording, mockTranscribeFile, mockWakeWord (+37 more)
+
+### Community 5 - "Model Installation"
 Cohesion: 0.10
 Nodes (35): AutomaticRemindersSection(), mount(), state(), toggle(), cancelDeletedNotes(), decodeState(), getReminderState(), isAutomaticReminderSupported() (+27 more)
 
-### Community 4 - "Import and Headset Capture"
-Cohesion: 0.09
-Nodes (37): ACTIVE_RECORDING_STATES, audioEngine, buildImportSourceMetadata(), capturesByNoteId, EMPTY_AUDIO_READINESS, getModelBlockedReason(), getSelectedModel(), getSelectedModelResourceBlockReason() (+29 more)
-
-### Community 5 - "Model Installation"
-Cohesion: 0.12
-Nodes (38): activeModelDownloads, canResumeAndroidDownload(), createInstallRecord(), downloadAndroidModelRanges(), downloadSynthesisModel(), downloadSynthesisModelLocked(), emitDownloadProgress(), ensureModelsDirectory() (+30 more)
-
 ### Community 6 - "Thread and Search Views"
+Cohesion: 0.13
+Nodes (25): styles, styles, styles, styles, SourceCaptureTimeline(), styles, styles, SummaryCard() (+17 more)
+
+### Community 7 - "AudioEngineImpl.ts"
+Cohesion: 0.07
+Nodes (32): mockConfigure, mockDeleteRetainedAudioFile, mockDrainQuickTextOutbox, mockGetCaptureInputLabel, mockInitialize, mockInitializeModels, mockLoadAppPreferences, mockRecoverInterruptedRecordings (+24 more)
+
+### Community 8 - "ref_react_native"
 Cohesion: 0.10
 Nodes (26): buildThreadId(), formatUpdatedAtLabel(), sameDay(), selectNoteSearchResults(), selectRecentThreads(), THREAD_ICONS, NoteSearchResult, RecentThreadIcon (+18 more)
 
-### Community 7 - "Retained Audio Recovery"
-Cohesion: 0.16
-Nodes (14): { initWhisper }, files, acknowledgeRecording(), describeRecording(), RECORDING_PCM_FORMAT, recordingNoteId(), recoverRecordings(), repairRecordingHeader() (+6 more)
-
-### Community 8 - "Capture UI and Readiness"
-Cohesion: 0.17
-Nodes (16): styles, CaptureComposerViewProps, styles, styles, AudioReadiness, styles, SourceCaptureTimeline(), styles (+8 more)
-
 ### Community 9 - "Synthesis Processing Queue"
+Cohesion: 0.15
+Nodes (15): { initWhisper }, files, getWhisperModelPath(), acknowledgeRecording(), describeRecording(), RECORDING_PCM_FORMAT, recordingNoteId(), recoverRecordings() (+7 more)
+
+### Community 10 - "Icon"
+Cohesion: 0.14
+Nodes (23): RecordingState, AssistantShortcutsSection(), styles, CaptureModesSectionProps, DiagnosticsSection(), DiagnosticsSectionProps, styles, Model (+15 more)
+
+### Community 11 - "store.ts"
+Cohesion: 0.11
+Nodes (21): ImportDraft, ImportPreview, ImportSourceKind, ACTIVE_RECORDING_STATES, AppState, capturesByNoteId, EMPTY_AUDIO_READINESS, getSemanticTopicContexts() (+13 more)
+
+### Community 12 - "ref_react"
 Cohesion: 0.16
 Nodes (5): ensureQueueSubscription(), scheduleQueuedSynthesisOnce(), syncQueueStateToStore(), syncStoreToQueueState(), ProcessingQueueManager
 
-### Community 10 - "App Chrome and Illustrations"
-Cohesion: 0.13
-Nodes (21): CaptureIllustration(), FirstRunTutorial(), FlowStep(), ModelProgress(), OrganizationIllustration(), ResearchIllustration(), STEPS, styles (+13 more)
-
-### Community 12 - "Settings Diagnostics"
-Cohesion: 0.19
-Nodes (20): AssistantShortcutsSection(), CaptureModesSection(), DiagnosticsSection(), DiagnosticsSectionProps, styles, Model, ModelManagementSection(), styles (+12 more)
-
 ### Community 13 - "Device Readiness and Models"
-Cohesion: 0.11
-Nodes (19): closestModelId(), ModelOption, recommendModelId(), models, assessDeviceReadiness(), DeviceReadinessNativeModule, finiteNumber(), formatBytesAsGiB() (+11 more)
+Cohesion: 0.15
+Nodes (19): getTopicFileName(), ImportScreen(), SourceMode, styles, topicMatches(), QueueJobCard(), styles, QueueList() (+11 more)
 
-### Community 14 - "Queue UI and Design Tokens"
-Cohesion: 0.17
-Nodes (15): SourceMode, styles, QueueJobCard(), styles, QueueList(), styles, QueueScreen(), styles (+7 more)
+### Community 14 - "QueueJobCard.tsx"
+Cohesion: 0.10
+Nodes (21): closestModelId(), ModelOption, recommendModelId(), models, assessDeviceReadiness(), DeviceReadinessNativeModule, finiteNumber(), formatBytesAsGiB() (+13 more)
 
-### Community 15 - "Assistant Shortcuts"
-Cohesion: 0.14
-Nodes (8): styles, styles, ThreadCard(), styles, models, styles, ShortcutsSetupButton(), ShortcutsSetupButtonProps
+### Community 15 - "ImportScreen.tsx"
+Cohesion: 0.13
+Nodes (19): buildImportSourceMetadata(), getModelBlockedReason(), getSelectedModel(), getSelectedModelResourceBlockReason(), isRecordingActive(), isRetainedVoiceFailure(), mergeTransientModelState(), recordingStatePatch() (+11 more)
 
-### Community 16 - "Audio Setup and Downloads"
+### Community 16 - "AppBootstrap.ts"
 Cohesion: 0.12
-Nodes (4): selectSettingsViewModel(), AudioEngine, AudioReadiness, WhisperModelDownloadProgress
+Nodes (17): cleanupImportedVoiceFile(), preview, deleteImportedVoiceFile(), exportLibraryBackupFile(), pickLibraryBackupFile(), pickVoiceFile(), VOICE_FILE_PICKER_CANCELLED, { VoiceFilePickerModule } (+9 more)
 
-### Community 17 - "Design System and Branding"
-Cohesion: 0.17
-Nodes (11): styles, CardVariant, styles, stylesByVariant, colors, ColorToken, iosCardShadow, shadows (+3 more)
+### Community 17 - "AppBootstrap.test.tsx"
+Cohesion: 0.12
+Nodes (4): selectSettingsViewModel(), AudioEngine, TranscriptionResult, WhisperModelDownloadProgress
 
-### Community 18 - "Store Tests"
-Cohesion: 0.11
-Nodes (18): mockConfigure, mockDeleteRetainedAudioFile, mockDrainQuickTextOutbox, mockGetCaptureInputLabel, mockInitialize, mockInitializeModels, mockLoadAppPreferences, mockRecoverInterruptedRecordings (+10 more)
-
-### Community 19 - "Readiness and Capture Status"
-Cohesion: 0.23
-Nodes (10): describeReadiness(), DeviceReadinessNotice(), styles, RecentThreadList(), getCaptureStatus(), getModelDownloadState(), ReflectionsScreen(), styles (+2 more)
-
-### Community 20 - "Model Verification"
-Cohesion: 0.21
-Nodes (14): canResume(), downloadRanges(), downloadWhisperModel(), fileSize(), getWhisperModelPath(), installWhisperModel(), isWhisperModelInstalled(), removePath() (+6 more)
-
-### Community 21 - "Quick Text Capture"
+### Community 19 - "ReflectionsScreen.tsx"
 Cohesion: 0.19
 Nodes (9): CONTEXT_PATH, LEGACY_CONTEXT_PATH, useAppBootstrap(), drain(), drainQuickTextOutbox(), QuickTextEntry, QuickTextNativeModule, entry (+1 more)
 
-### Community 22 - "Voice Import Processing"
-Cohesion: 0.16
-Nodes (11): ImportPreview, ImportSourceKind, cleanupImportedVoiceFile(), preview, deleteImportedVoiceFile(), exportLibraryBackupFile(), pickLibraryBackupFile(), pickVoiceFile() (+3 more)
+### Community 21 - "Button.tsx"
+Cohesion: 0.25
+Nodes (13): canResume(), downloadRanges(), downloadWhisperModel(), fileSize(), installWhisperModel(), isWhisperModelInstalled(), removePath(), Verification (+5 more)
 
-### Community 23 - "Background Synthesis Scheduling"
+### Community 22 - "Voice Import Processing"
 Cohesion: 0.32
 Nodes (9): iosNativeModule, nativeModule, reportQueuedSynthesisResult(), scheduleModelDownloads(), scheduleQueuedSynthesis(), scheduleUserInitiatedModelDownload(), takePendingBackgroundSynthesisRequest(), runBackgroundSynthesisTask() (+1 more)
 
-### Community 24 - "Background Synthesis Tests"
+### Community 23 - "Background Synthesis Scheduling"
 Cohesion: 0.15
 Nodes (12): mockAudioReadiness, mockDownloadModel, mockDownloadWhisperModel, mockHydratePreferences, mockInitializeEngine, mockLoadContext, mockModels, mockQueueInboxForSynthesis (+4 more)
 
+### Community 24 - "Background Synthesis Tests"
+Cohesion: 0.29
+Nodes (10): describeReadiness(), DeviceReadinessNotice(), RecentThreadList(), styles, getCaptureStatus(), getModelDownloadState(), ReflectionsScreen(), styles (+2 more)
+
 ### Community 25 - "Release Scope Tests"
-Cohesion: 0.18
-Nodes (10): mockHeadset, mockInitializeModels, mockPermission, mockRecoverInterruptedRecordings, mockStartRecording, mockStopRecording, mockTranscribeFile, mockWakeWord (+2 more)
+Cohesion: 0.31
+Nodes (8): Harness(), getNativeModule(), HeadsetTriggerNativeModule, setHeadsetTriggerEnabled(), setLockScreenHeadsetCaptureEnabled(), announceGuidance(), createHeadsetEventEmitter(), useHeadsetTripleTapCapture()
 
 ### Community 26 - "Permission Requests"
 Cohesion: 0.35
 Nodes (6): EMPTY_AUDIO_READINESS, requestAudioPermissions(), requestBackgroundNotificationPermission(), requestLockScreenCapturePermissions(), requestModelDownloadNotificationPermission(), requestRecordingNotificationPermission()
 
-### Community 27 - "Bootstrap Tests"
+### Community 27 - "HeadsetTrigger/index.ts"
 Cohesion: 0.20
 Nodes (8): mockHydratePreferences, mockInitializeEngine, mockLoadContext, mockSetCaptureSetting, mockSetPath, mockStartCapture, mockStopCapture, {
   useAppBootstrap,
@@ -224,48 +218,40 @@ Nodes (8): mockHydratePreferences, mockInitializeEngine, mockLoadContext, mockSe
 }
 
 ### Community 28 - "Voice File Selection"
-Cohesion: 0.24
-Nodes (8): VoiceFileSelection, ALLOWED_VOICE_IMPORT_EXTENSIONS, ALLOWED_VOICE_IMPORT_LABEL, describeVoiceImportSource(), isSupportedVoiceImportPath(), MAX_VOICE_IMPORT_BYTES, MAX_VOICE_IMPORT_SIZE_MB, normalizeVoiceImportPath()
+Cohesion: 0.36
+Nodes (7): AppPreferences, loadAppPreferences(), paths, readLatest(), saveAppPreferences(), StoredPreferences, writes
 
-### Community 29 - "Capture State and Settings"
-Cohesion: 0.28
-Nodes (9): ImportDraft, AppState, RecordingState, CaptureModesSectionProps, ModelManagementSectionProps, SettingsScreenProps, BackupMergeResult, DeviceReadinessAssessment (+1 more)
+### Community 31 - "useIncomingSharedContent.ts"
+Cohesion: 0.36
+Nodes (4): Harness(), IncomingSharedContent, IncomingShareNativeModule, useIncomingSharedContent()
 
-### Community 31 - "Note Editor UI"
-Cohesion: 0.25
-Nodes (6): NoteEditorScreenProps, styles, ButtonVariant, styles, stylesByVariant, stylesTextByVariant
-
-### Community 33 - "Feature Architecture Docs"
+### Community 32 - "AppShell"
 Cohesion: 0.25
 Nodes (8): AppShell, src/features/import Architecture, src/features/noteEditor Architecture, src/features/queue Architecture, src/features/reflections Architecture, src/features/settings Architecture, src/features/threads Architecture, src/shared/utils Architecture
 
-### Community 34 - "App and Module Architecture"
+### Community 33 - "Feature Architecture Docs"
 Cohesion: 0.33
 Nodes (6): AppBootstrap, src/features Architecture, src/modules/AudioEngine Architecture, src/modules/BackgroundSynthesis Architecture, src/modules/ContextManager Architecture, src/modules/SynthesisEngine Architecture
 
-### Community 37 - "Quick Capture Request Tests"
-Cohesion: 0.70
-Nodes (3): CaptureRequestHarness(), Harness(), useQuickCaptureRequest()
-
 ## Knowledge Gaps
-- **30 isolated node(s):** `src/features/import Architecture`, `src/features/noteEditor Architecture`, `src/features/queue Architecture`, `src/features/reflections Architecture`, `src/features/settings Architecture` (+25 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 287 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **30 isolated node(s):** `App`, `src/features/import Architecture`, `src/features/noteEditor Architecture`, `src/features/queue Architecture`, `src/features/reflections Architecture` (+25 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 288 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `useAppStore` connect `Import and Headset Capture` to `Synthesis Pipeline`, `Navigation and Preferences`, `Context and Backups`, `Automatic Reminders`, `Model Installation`, `Quick Capture Request Tests`, `Retained Audio Recovery`, `Synthesis Processing Queue`, `Audio Engine`, `Device Readiness and Models`, `Queue UI and Design Tokens`, `Audio Setup and Downloads`, `Model Verification`, `Quick Text Capture`, `Voice Import Processing`, `Background Synthesis Scheduling`, `Permission Requests`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
-- **Are the 10 inferred relationships involving `useAppStore` (e.g. with `.deleteRetainedAudioFile()` and `.downloadWhisperModel()`) actually correct?**
-  _`useAppStore` has 10 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `src/features/import Architecture`, `src/features/noteEditor Architecture`, `src/features/queue Architecture` to the rest of the system?**
+- **Why does `ContextManager` connect `Navigation and Preferences` to `Synthesis Pipeline`, `Context and Backups`, `Automatic Reminders`, `Model Installation`, `AudioEngineImpl.ts`, `ref_react_native`, `store.ts`, `ReflectionsScreen.tsx`, `Voice Import Processing`, `Background Synthesis Scheduling`, `Permission Requests`?**
+  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+- **What connects `App`, `src/features/import Architecture`, `src/features/noteEditor Architecture` to the rest of the system?**
   _30 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Synthesis Pipeline` be split into smaller, more focused modules?**
-  _Cohesion score 0.0526195378631892 - nodes in this community are weakly interconnected._
-- **Why does `ContextManager` connect `Context and Backups` to `Synthesis Pipeline`, `Navigation and Preferences`, `Automatic Reminders`, `Import and Headset Capture`, `Thread and Search Views`, `Quick Text Capture`, `Background Synthesis Scheduling`, `Background Synthesis Tests`, `Permission Requests`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+  _Cohesion score 0.05787545787545788 - nodes in this community are weakly interconnected._
+- **Why does `useAppStore` connect `ImportScreen.tsx` to `Synthesis Pipeline`, `Navigation and Preferences`, `Context and Backups`, `Automatic Reminders`, `src/modules/ContextManager Architecture`, `Model Installation`, `Synthesis Processing Queue`, `store.ts`, `ref_react`, `Device Readiness and Models`, `QueueJobCard.tsx`, `AppBootstrap.ts`, `ReflectionsScreen.tsx`, `Voice Import Processing`, `Release Scope Tests`, `Permission Requests`, `Voice File Selection`?**
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
 - **Should `Navigation and Preferences` be split into smaller, more focused modules?**
-  _Cohesion score 0.06151062867480778 - nodes in this community are weakly interconnected._
-- **Why does `AudioEngineImpl` connect `Audio Engine` to `Import and Headset Capture`, `Retained Audio Recovery`, `Audio Setup and Downloads`, `Model Verification`, `Permission Requests`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+  _Cohesion score 0.11152882205513784 - nodes in this community are weakly interconnected._
+- **Why does `AudioEngineImpl` connect `appPreferences.ts` to `Synthesis Processing Queue`, `Store Tests`, `Permission Requests`, `AppBootstrap.test.tsx`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Should `Context and Backups` be split into smaller, more focused modules?**
+  _Cohesion score 0.08549019607843138 - nodes in this community are weakly interconnected._

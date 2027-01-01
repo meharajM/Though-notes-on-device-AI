@@ -70,8 +70,13 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun startActiveRecordingService(promise: Promise) {
+        if (!WidgetVoiceCaptureService.tryBeginCaptureStart(AndroidCaptureOwner.APP)) {
+            promise.reject("AUDIO_CAPTURE_BUSY", "Another audio capture or recovery operation is active")
+            return
+        }
         synchronized(EventEmitter::class.java) {
             if (pendingActiveRecordingServiceStart != null) {
+                WidgetVoiceCaptureService.captureStartFailed(AndroidCaptureOwner.APP)
                 promise.reject("ACTIVE_RECORDING_START_IN_PROGRESS", "Recording service is already starting")
                 return
             }
@@ -89,6 +94,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         synchronized(EventEmitter::class.java) { pendingActiveRecordingServiceStops += promise }
         try {
             if (!ActiveRecordingService.stop(reactContext)) {
+                WidgetVoiceCaptureService.captureEnded(AndroidCaptureOwner.APP)
                 resolvePendingActiveRecordingServiceStops()
             }
         } catch (error: Throwable) {
@@ -103,13 +109,24 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun getWidgetVoiceCaptureState(promise: Promise) {
-        promise.resolve(WidgetVoiceCaptureService.recordingStartedAtElapsed != null || WidgetVoiceCaptureService.isFinalizing)
+        promise.resolve(WidgetVoiceCaptureService.isWidgetCaptureActive)
+    }
+
+    @ReactMethod
+    fun beginWidgetAudioRecovery(promise: Promise) {
+        promise.resolve(WidgetVoiceCaptureService.beginAudioRecovery())
+    }
+
+    @ReactMethod
+    fun endWidgetAudioRecovery(promise: Promise) {
+        WidgetVoiceCaptureService.endAudioRecovery()
+        promise.resolve(null)
     }
 
     @ReactMethod
     fun stopWidgetVoiceCapture(promise: Promise) {
-        if (WidgetVoiceCaptureService.recordingStartedAtElapsed == null && !WidgetVoiceCaptureService.isFinalizing) {
-            promise.resolve(null)
+        if (!WidgetVoiceCaptureService.isWidgetCaptureActive) {
+            promise.resolve(WidgetVoiceCaptureService.lastFinalizationSucceeded == true)
             return
         }
         synchronized(EventEmitter::class.java) { pendingWidgetVoiceCaptureStops += promise }
@@ -342,12 +359,15 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         private val pendingActiveRecordingServiceStops = mutableListOf<Promise>()
         private val pendingWidgetVoiceCaptureStops = mutableListOf<Promise>()
 
-        fun notifyWidgetVoiceCaptureStopped() {
+        fun notifyWidgetVoiceCaptureStopped(saved: Boolean) {
             val promises = synchronized(EventEmitter::class.java) {
                 pendingWidgetVoiceCaptureStops.toList().also { pendingWidgetVoiceCaptureStops.clear() }
             }
-            promises.forEach { it.resolve(null) }
-            companionEventEmitter?.sendEvent(WIDGET_VOICE_CAPTURE_STOPPED_EVENT, null)
+            promises.forEach { it.resolve(saved) }
+            companionEventEmitter?.sendEvent(
+                WIDGET_VOICE_CAPTURE_STOPPED_EVENT,
+                Arguments.createMap().apply { putBoolean("saved", saved) },
+            )
         }
 
         fun notifyLockScreenCaptureServiceStopped() {
@@ -363,6 +383,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         }
 
         fun notifyActiveRecordingServiceStarted() {
+            WidgetVoiceCaptureService.captureStarted(AndroidCaptureOwner.APP)
             val promise = synchronized(EventEmitter::class.java) {
                 pendingActiveRecordingServiceStart.also { pendingActiveRecordingServiceStart = null }
             }
@@ -370,10 +391,12 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         }
 
         fun notifyActiveRecordingServiceStartFailed(error: Throwable) {
+            WidgetVoiceCaptureService.captureStartFailed(AndroidCaptureOwner.APP)
             rejectPendingActiveRecordingServiceStart(error)
         }
 
         fun notifyActiveRecordingServiceStopped() {
+            WidgetVoiceCaptureService.captureEnded(AndroidCaptureOwner.APP)
             rejectPendingActiveRecordingServiceStart(
                 IllegalStateException("Recording service stopped before it was ready"),
             )

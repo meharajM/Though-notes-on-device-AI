@@ -197,12 +197,13 @@ class LiteRtModule: NSObject {
     return
     #endif
 
+    let existingTopics = input["existingTopics"] as? [String] ?? []
+    let task = input["task"] as? String ?? "summary"
     let prompt: String
     if let customPrompt = input["prompt"] as? String, !customPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       prompt = customPrompt
     } else {
-      let topics = input["existingTopics"] as? [String] ?? []
-      prompt = Self.buildSynthesisPrompt(transcript: transcript, existingTopics: topics)
+      prompt = Self.buildSynthesisPrompt(transcript: transcript, existingTopics: existingTopics)
     }
 
     executionQueue.async {
@@ -285,7 +286,7 @@ class LiteRtModule: NSObject {
         defer { semaphore.signal() }
         do {
           guard !isTimedOut() else { throw LiteRtModuleError.timedOut }
-          let parsed: [String: Any]
+          var parsed: [String: Any]
           do {
             let conversation = try await self.createSynthesisConversation()
             guard setActiveConversation(conversation) else {
@@ -298,9 +299,22 @@ class LiteRtModule: NSObject {
             }
 
             self.liteRtState = "synthesizing"
-            let response = try await conversation.sendMessage(Message(prompt))
+            var response = try await conversation.sendMessage(Message(prompt))
             guard !isTimedOut() else { throw LiteRtModuleError.timedOut }
-            parsed = try Self.parseSynthesizedThought(response.toString, transcript: transcript)
+            var responseText = response.toString.isEmpty ? response.channels["final"] ?? "" : response.toString
+            if response.toString.isEmpty {
+              NSLog("[LiteRtModule] Model response has no content text; channels=%@", response.channels.keys.sorted().joined(separator: ","))
+            }
+            parsed = Self.parseSynthesizedThought(responseText, transcript: transcript, task: task, existingTopics: existingTopics)
+            if parsed["source"] as? String == "raw-fallback" {
+              let repairPrompt = task == "route"
+                ? "Choose a candidate by ID from the previous message, or NEW if none fits. Reply only with T1, T2, and so on, or NEW. Do not return JSON, Markdown, or explanation."
+                : "Return exactly one JSON object with topic, refinedText, and tags. Do not include prose or Markdown; use the same captured thought."
+              response = try await conversation.sendMessage(Message(repairPrompt))
+              guard !isTimedOut() else { throw LiteRtModuleError.timedOut }
+              responseText = response.toString.isEmpty ? response.channels["final"] ?? "" : response.toString
+              parsed = Self.parseSynthesizedThought(responseText, transcript: transcript, task: task, existingTopics: existingTopics)
+            }
           }
 
           finish { didTimeOut in
@@ -460,15 +474,28 @@ class LiteRtModule: NSObject {
     """
   }
 
-  private static func parseSynthesizedThought(_ text: String, transcript: String) throws -> [String: Any] {
-    let fallback: [String: Any] = [
-      "source": "raw-fallback", "topic": "Inbox", "refinedText": transcript, "tags": ["fallback"],
-    ]
+  private static func parseSynthesizedThought(
+    _ text: String,
+    transcript: String,
+    task: String,
+    existingTopics: [String]
+  ) -> [String: Any] {
+    let fallback: (String) -> [String: Any] = { reason in
+      NSLog("[LiteRtModule] Synthesis response fallback: %@", reason)
+      return ["source": "raw-fallback", "topic": "Inbox", "refinedText": transcript, "tags": ["fallback"], "fallbackReason": reason]
+    }
+    if task == "route" {
+      let choice = text.trimmingCharacters(in: CharacterSet(charactersIn: " `\"'.,:;\t\r\n"))
+      if let topic = Self.normalizedRouteTopic(choice, candidates: existingTopics) {
+        return ["topic": topic, "refinedText": "-", "tags": []]
+      }
+    }
+
     guard
       let start = text.firstIndex(of: "{"),
       let end = text.lastIndex(of: "}"), start < end
     else {
-      return fallback
+      return fallback("missing_json_object")
     }
 
     var jsonText = String(text[start...end])
@@ -478,16 +505,30 @@ class LiteRtModule: NSObject {
     }
 
     let data = Data(jsonText.utf8)
-    let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-    guard let topic = json?["topic"] as? String, !topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      let refinedText = json?["refinedText"] as? String, !refinedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      let tags = json?["tags"] as? [String]
-    else { return fallback }
+    guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+      return fallback("invalid_json")
+    }
+    let rawRefinedText = json["refinedText"] as? String
+    let refinedText = task == "route" && (rawRefinedText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+      ? "-"
+      : rawRefinedText
+    guard let rawTopic = json["topic"] as? String, !rawTopic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      let refinedText, !refinedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return fallback("missing_required_fields") }
+    let tags = json["tags"] as? [String] ?? []
 
-    if let flag = json?["needsClarification"] {
-      guard CFGetTypeID(flag as CFTypeRef) == CFBooleanGetTypeID() else { return fallback }
-    } else if let clarification = json?["clarification"], !(clarification is NSNull) {
-      return fallback
+    if let flag = json["needsClarification"] {
+      guard CFGetTypeID(flag as CFTypeRef) == CFBooleanGetTypeID() else { return fallback("invalid_clarification_flag") }
+    } else if let clarification = json["clarification"], !(clarification is NSNull) {
+      return fallback("orphan_clarification")
+    }
+
+    var topic = rawTopic.trimmingCharacters(in: .whitespacesAndNewlines)
+    if task == "route", json["needsClarification"] as? Bool != true {
+      guard let selectedTopic = Self.normalizedRouteTopic(topic, candidates: existingTopics) else {
+        return fallback("invalid_route_topic")
+      }
+      topic = selectedTopic
     }
 
     var result: [String: Any] = [
@@ -496,14 +537,27 @@ class LiteRtModule: NSObject {
       "tags": tags,
     ]
 
-    if let needsClarification = json?["needsClarification"] as? Bool {
+    if let needsClarification = json["needsClarification"] as? Bool {
       result["needsClarification"] = needsClarification
     }
 
-    if json?["needsClarification"] as? Bool == true, let clarification = json?["clarification"] as? [String: Any] {
+    if json["needsClarification"] as? Bool == true, let clarification = json["clarification"] as? [String: Any] {
       result["clarification"] = clarification
     }
 
     return result
+  }
+
+  private static func normalizedRouteTopic(_ value: String, candidates: [String]) -> String? {
+    let choice = value.trimmingCharacters(in: CharacterSet(charactersIn: " `\"'.,:;\t\r\n"))
+    if choice.caseInsensitiveCompare("NEW") == .orderedSame { return "NEW" }
+    if let range = choice.range(of: #"^T([1-9][0-9]*)\b"#, options: .regularExpression),
+      let index = Int(choice[range].dropFirst()), index <= candidates.count {
+      return "T\(index)"
+    }
+    if let index = candidates.firstIndex(where: { $0.caseInsensitiveCompare(choice) == .orderedSame }) {
+      return "T\(index + 1)"
+    }
+    return nil
   }
 }

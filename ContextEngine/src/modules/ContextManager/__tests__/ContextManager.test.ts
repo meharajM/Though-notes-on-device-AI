@@ -69,15 +69,16 @@ describe('ContextManager', () => {
     const original = 'Original capture\nwith every detail preserved.';
     await ContextManager.appendThought('Work', original, {
       noteId: 'summary-note',
-      sourceMetadata: { kind: 'text', transcript: original, summary: '  Concise AI summary.  ' },
+      sourceMetadata: { kind: 'text', transcript: original, summary: '  Concise AI summary.  ', selectedTopic: 'Projects' },
     });
     const backup = await ContextManager.createBackup();
     expect(JSON.parse(backup).topics[0].notes[0].sourceMetadata.summary).toBe('Concise AI summary.');
+    expect(JSON.parse(backup).topics[0].notes[0].sourceMetadata.selectedTopic).toBe('Projects');
     useMemoryFiles();
     await ContextManager.mergeBackup(backup);
     const [note] = ContextManager.getThoughtsFromSection((await ContextManager.readContext())[0]);
     expect(note).toMatchObject({ noteId: 'summary-note', text: original,
-      sourceMetadata: { transcript: original, summary: 'Concise AI summary.' } });
+      sourceMetadata: { transcript: original, summary: 'Concise AI summary.', selectedTopic: 'Projects' } });
   });
 
   it('clears stale summaries on edits while retaining original source metadata and identity', async () => {
@@ -169,6 +170,43 @@ describe('ContextManager', () => {
     expect(JSON.stringify(backup)).not.toContain('recording.wav');
   });
 
+  it('round-trips saved topic names and note bodies beyond the former backup field limits', async () => {
+    const files = useMemoryFiles();
+    const topic = 'Long topic '.repeat(13);
+    const noteText = 'Long saved note. '.repeat(6001);
+    await ContextManager.appendThought(topic, noteText, { noteId: 'long-saved-note' });
+
+    const backup = await ContextManager.createBackup();
+    files.clear();
+    expect(await ContextManager.mergeBackup(backup)).toEqual({ added: 1, skipped: 0 });
+    const section = (await ContextManager.readContext())[0];
+    expect(section.header).toBe(topic.trim());
+    expect(ContextManager.getThoughtsFromSection(section)[0].text).toBe(noteText);
+  });
+
+  it('round-trips long UTF-8 source metadata beyond the former field limits', async () => {
+    const files = useMemoryFiles();
+    const transcript = 'é'.repeat(100_001);
+    await ContextManager.appendThought('Voice notes', 'Short saved note', {
+      noteId: 'long-source-metadata',
+      sourceMetadata: { kind: 'voice', transcript, summary: transcript, text: transcript },
+    });
+
+    const backup = await ContextManager.createBackup();
+    files.clear();
+    expect(await ContextManager.mergeBackup(backup)).toEqual({ added: 1, skipped: 0 });
+    const [note] = ContextManager.getThoughtsFromSection((await ContextManager.readContext())[0]);
+    expect(note.sourceMetadata).toMatchObject({ transcript, summary: transcript, text: transcript });
+  });
+
+  it('enforces the backup limit using UTF-8 bytes', () => {
+    const oversizedUtf8Text = '🌕'.repeat(3 * 1024 * 1024);
+    const backup = JSON.stringify({ format: 'thought-notes-backup', version: 1,
+      topics: [{ header: 'Work', notes: [{ noteId: 'large', text: oversizedUtf8Text }] }] });
+    expect(backup.length).toBeLessThan(10 * 1024 * 1024);
+    expect(() => ContextManager.mergeBackup(backup)).toThrow('larger than the 10 MB limit');
+  });
+
   it('restores additively and safely skips duplicate backup notes on retry', async () => {
     useMemoryFiles();
     await ContextManager.appendThought('Work', 'Keep the local version', { noteId: 'shared-id' });
@@ -219,6 +257,49 @@ describe('ContextManager', () => {
     const sections = await ContextManager.readContext();
     expect(ContextManager.getInboxThoughts(sections).map(note => note.text)).toEqual(['Edit C']);
     expect(sections.some(section => section.header === 'Work')).toBe(false);
+  });
+
+  it('preserves capture time when synthesis files a note in another topic', async () => {
+    useMemoryFiles();
+    const capturedAt = '2025-11-12T08:00:00.000Z';
+    await ContextManager.appendThought('Inbox', 'Buy groceries', { noteId: 'old-task', createdAt: capturedAt });
+    expect(await ContextManager.commitSynthesisResult(
+      { sectionHeader: 'Inbox', thoughtText: 'Buy groceries', noteId: 'old-task' },
+      'Errands', 'Buy groceries',
+      { noteId: 'old-task', updatedAt: '2026-12-30T08:00:00.000Z' },
+    )).toBe(true);
+    const section = (await ContextManager.readContext()).find(item => item.header === 'Errands')!;
+    expect(ContextManager.getThoughtsFromSection(section)[0]).toMatchObject({
+      noteId: 'old-task', createdAt: capturedAt, updatedAt: '2026-12-30T08:00:00.000Z',
+    });
+  });
+
+  it('keeps missing legacy capture times missing when synthesis moves a note', async () => {
+    useMemoryFiles(new Map([['/mock/topics/inbox.md', '# Inbox\n\n- Legacy task']]));
+    const [legacy] = ContextManager.getInboxThoughts(await ContextManager.readContext());
+    expect(await ContextManager.commitSynthesisResult(
+      { sectionHeader: 'Inbox', thoughtText: legacy.text, noteId: legacy.noteId },
+      'Errands', 'Legacy task refined', { noteId: legacy.noteId },
+    )).toBe(true);
+    const section = (await ContextManager.readContext()).find(item => item.header === 'Errands')!;
+    expect(ContextManager.getThoughtsFromSection(section)[0].createdAt).toBeUndefined();
+  });
+
+  it('repairs a partially moved note time when synthesis retries into an existing topic entry', async () => {
+    useMemoryFiles();
+    const capturedAt = '2025-11-12T08:00:00.000Z';
+    await ContextManager.appendThought('Inbox', 'Plan a trip', { noteId: 'retry-time', createdAt: capturedAt });
+    await ContextManager.appendThought('Travel', 'Old partial move', {
+      noteId: 'retry-time', createdAt: '2026-12-30T08:00:00.000Z',
+    });
+
+    expect(await ContextManager.commitSynthesisResult(
+      { sectionHeader: 'Inbox', thoughtText: 'Plan a trip', noteId: 'retry-time' },
+      'Travel', 'Plan a trip', { noteId: 'retry-time' },
+    )).toBe(true);
+
+    const section = (await ContextManager.readContext()).find(item => item.header === 'Travel')!;
+    expect(ContextManager.getThoughtsFromSection(section)[0].createdAt).toBe(capturedAt);
   });
 
   it('updates a note in its new section when an editor save queues behind a cross-topic synthesis commit', async () => {
@@ -641,15 +722,16 @@ describe('ContextManager', () => {
     expect(await ContextManager.updateThought('Inbox', 'inbox-0', { text: 'wrong identity' })).toBe(false);
   });
 
-  it.each(['header', 'noteId', 'createdAt', 'sourceNoteId', 'sourceTopic'])('rejects multiline backup %s before any write', field => {
+  it.each(['header', 'noteId', 'createdAt', 'sourceNoteId', 'sourceTopic', 'selectedTopic'])('rejects multiline backup %s before any write', field => {
     const files = useMemoryFiles();
     const topic = { header: 'Work', notes: [{ noteId: 'id', text: 'valid\nbody', createdAt: 'time',
-      sourceMetadata: { noteId: 'source', sectionHeader: 'Inbox' } }] };
+      sourceMetadata: { noteId: 'source', sectionHeader: 'Inbox', selectedTopic: 'Work' } }] };
     if (field === 'header') topic.header = 'Work\n# injected';
     if (field === 'noteId') topic.notes[0].noteId = 'id\ninjected';
     if (field === 'createdAt') topic.notes[0].createdAt = 'time\ninjected';
     if (field === 'sourceNoteId') topic.notes[0].sourceMetadata.noteId = 'source\ninjected';
     if (field === 'sourceTopic') topic.notes[0].sourceMetadata.sectionHeader = 'Inbox\ninjected';
+    if (field === 'selectedTopic') topic.notes[0].sourceMetadata.selectedTopic = 'Work\ninjected';
     expect(() => ContextManager.mergeBackup(JSON.stringify({ format: 'thought-notes-backup', version: 1, topics: [topic] })))
       .toThrow('invalid');
     expect(files.size).toBe(0);

@@ -71,6 +71,7 @@ export class AudioEngineImpl implements AudioEngine {
     : getWhisperModelPath();
 
   private readonly STOP_TIMEOUT_MS = 12000;
+  private readonly TRANSCRIBE_TIMEOUT_MS = 5 * 60 * 1000;
   private readonly TRANSCRIBE_OPTIONS = {
     language: 'en',
     maxThreads: 1,
@@ -473,11 +474,6 @@ export class AudioEngineImpl implements AudioEngine {
       return;
     }
 
-    const whisperReady = await this.ensureWhisperContext();
-    if (!whisperReady) {
-      throw new Error('Whisper model is unavailable');
-    }
-
     if (this.wakeWordPromoting && this.currentAudioStream) {
       await this.promoteWakeWordCapture(onCaptureError, true);
       return;
@@ -656,11 +652,10 @@ export class AudioEngineImpl implements AudioEngine {
       console.log('[AudioEngine] audio stream stop() resolved successfully');
 
       retainedAudioPath = await retainAndNotify();
-      const transcription = retainedAudioPath
-        ? await this.transcribeFile(retainedAudioPath)
-        : audioFilePath
-          ? await this.transcribeFile(audioFilePath)
-          : { text: '' };
+      const transcriptionPath = retainedAudioPath ?? audioFilePath;
+      const transcription = transcriptionPath
+        ? await this.transcribeFile(transcriptionPath)
+        : { text: '' };
       const text = transcription.text.trim();
       const transcriptionError = transcription.error?.trim() || this.latestError || (!text ? 'No speech detected' : null);
 
@@ -750,7 +745,7 @@ export class AudioEngineImpl implements AudioEngine {
   async transcribeFile(filePathOrAsset: string | number): Promise<TranscriptionResult> {
     const whisperReady = await this.ensureWhisperContext();
     if (!whisperReady || !this.whisperContext) {
-      return { text: '' };
+      return { text: '', error: 'Whisper model is not ready' };
     }
 
     const normalizedInput =
@@ -761,6 +756,9 @@ export class AudioEngineImpl implements AudioEngine {
       result = await this.transcribeWithWhisperContext(normalizedInput);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (message === 'Transcription timed out') {
+        return { text: '', error: message };
+      }
       if (!/context not found/i.test(message)) {
         throw error;
       }
@@ -798,10 +796,29 @@ export class AudioEngineImpl implements AudioEngine {
   }
 
   private async transcribeWithWhisperContext(filePath: string | number): Promise<any> {
-    const { promise } = this.whisperContext.transcribe(filePath, {
+    const { promise, stop } = this.whisperContext.transcribe(filePath, {
       ...this.TRANSCRIBE_OPTIONS,
     });
-    return promise;
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
+    try {
+      const result = await Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => {
+            timedOut = true;
+            reject(new Error('Transcription timed out'));
+            Promise.resolve()
+              .then(() => stop())
+              .catch(error => console.warn('[AudioEngine] Failed to stop timed-out transcription:', error));
+          }, this.TRANSCRIBE_TIMEOUT_MS);
+        }),
+      ]);
+      if (timedOut) throw new Error('Transcription timed out');
+      return result;
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
   }
 
   async deleteRetainedAudioFile(filePath: string): Promise<boolean> {
@@ -821,7 +838,21 @@ export class AudioEngineImpl implements AudioEngine {
   async recoverInterruptedRecordings(onRetained: RetainedRecordingCallback): Promise<number> {
     if (this.isRecording || this.currentAudioStream) return 0;
     if (this.recoveryPromise) return this.recoveryPromise;
-    this.recoveryPromise = recoverRecordings(onRetained);
+    this.recoveryPromise = (async () => {
+      const bridge = NativeModules.EventEmitter;
+      const beginWidgetRecovery = bridge?.beginWidgetAudioRecovery;
+      const endWidgetRecovery = bridge?.endWidgetAudioRecovery;
+      if (Platform.OS === 'android') {
+        if (typeof beginWidgetRecovery !== 'function' || typeof endWidgetRecovery !== 'function') return 0;
+        if (!(await beginWidgetRecovery.call(bridge))) return 0;
+      }
+
+      try {
+        return await recoverRecordings(onRetained);
+      } finally {
+        if (Platform.OS === 'android') await endWidgetRecovery.call(bridge);
+      }
+    })();
     try {
       return await this.recoveryPromise;
     } finally {
@@ -940,6 +971,10 @@ export class AudioEngineImpl implements AudioEngine {
     }
   }
 
+  async releaseTranscriptionModel(): Promise<void> {
+    await this.releaseWhisperContext();
+  }
+
   private async cleanupAudioFile(filePath: string | null): Promise<void> {
     if (!filePath) {
       return;
@@ -983,3 +1018,5 @@ export class AudioEngineImpl implements AudioEngine {
     return text.replace(/^\s*remember\b[\s,.:;!?—-]*/i, '').trim();
   }
 }
+
+export const audioEngine = new AudioEngineImpl();

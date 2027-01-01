@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import { useAppStore } from '../../../core/store';
@@ -11,6 +12,8 @@ describe('CaptureComposerContainer', () => {
     useAppStore.setState({
       manualCaptureEnabled: true,
       pushToRecordEnabled: false,
+      whisperModelDownloading: false,
+      whisperModelError: null,
       audioReadiness: {
         transcriptionReady: false,
         wakeWordReady: false,
@@ -108,6 +111,52 @@ describe('CaptureComposerContainer', () => {
 
     expect(renderer!.root.findAllByProps({ testID: 'voice_setup_status' })).toHaveLength(0);
     expect(renderer!.root.findByProps({ testID: 'record_button' }).props.disabled).toBe(true);
+  });
+
+  it('allows an iOS voice capture tap while Whisper is not initialized', async () => {
+    const previousPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const startCapture = jest.fn(async () => undefined);
+    useAppStore.setState({
+      pushToRecordEnabled: true,
+      whisperModelDownloading: false,
+      whisperModelError: null,
+      startCapture,
+    });
+
+    try {
+      ReactTestRenderer.act(() => {
+        renderer = ReactTestRenderer.create(<CaptureComposerContainer />);
+      });
+      const recordButton = renderer!.root.findByProps({ testID: 'record_button' });
+      expect(recordButton.props.disabled).toBe(false);
+      expect(recordButton.props.accessibilityLabel).toBe('Record a voice note');
+
+      await ReactTestRenderer.act(async () => recordButton.props.onPress());
+      expect(startCapture).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: previousPlatform });
+    }
+  });
+
+  it('keeps iOS recording available when Whisper setup has failed', () => {
+    const previousPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    useAppStore.setState({
+      pushToRecordEnabled: true,
+      audioReadiness: { transcriptionReady: false, wakeWordReady: false, missingModels: ['whisper'], errors: [] },
+    });
+
+    try {
+      ReactTestRenderer.act(() => {
+        renderer = ReactTestRenderer.create(<CaptureComposerContainer />);
+      });
+      const recordButton = renderer!.root.findByProps({ testID: 'record_button' });
+      expect(recordButton.props.disabled).toBe(false);
+      expect(recordButton.props.accessibilityLabel).toBe('Record a voice note');
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: previousPlatform });
+    }
   });
 
   it('does not turn a rapid post-save tap into an accidental recording start', async () => {
